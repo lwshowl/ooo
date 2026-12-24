@@ -33,19 +33,25 @@ class alignas(VL_CACHE_LINE_BYTES)Vtop__Syms final : public VerilatedSyms {
     // SCOPE NAMES
     VerilatedScope __Vscope_TOP;
     VerilatedScope __Vscope_top;
-    VerilatedScope __Vscope_top__alu_bypass_inst;
     VerilatedScope __Vscope_top__alu_inst;
-    VerilatedScope __Vscope_top__bresolver_inst;
+    VerilatedScope __Vscope_top__busy_table_inst;
     VerilatedScope __Vscope_top__decoder_inst;
-    VerilatedScope __Vscope_top__dmem_inst;
-    VerilatedScope __Vscope_top__exe_dmem_reg_inst;
-    VerilatedScope __Vscope_top__id_exe_reg_inst;
     VerilatedScope __Vscope_top__if_id_reg_inst;
-    VerilatedScope __Vscope_top__mem_wb_reg_inst;
     VerilatedScope __Vscope_top__pc_inst;
-    VerilatedScope __Vscope_top__regfile_inst;
-    VerilatedScope __Vscope_top__regfile_inst__unnamedblk1;
-    VerilatedScope __Vscope_top__u_dmem_bypass;
+    VerilatedScope __Vscope_top__prf_inst;
+    VerilatedScope __Vscope_top__prf_inst__unnamedblk1;
+    VerilatedScope __Vscope_top__rename_inst;
+    VerilatedScope __Vscope_top__rename_inst__free_list_inst;
+    VerilatedScope __Vscope_top__rename_inst__free_list_inst__unnamedblk1;
+    VerilatedScope __Vscope_top__rename_inst__rat_inst;
+    VerilatedScope __Vscope_top__rename_inst__rat_inst__unnamedblk1;
+    VerilatedScope __Vscope_top__rob_inst;
+    VerilatedScope __Vscope_top__rob_inst__unnamedblk1;
+    VerilatedScope __Vscope_top__rs_inst;
+    VerilatedScope __Vscope_top__rs_inst__unnamedblk1;
+    VerilatedScope __Vscope_top__rs_inst__unnamedblk2;
+    VerilatedScope __Vscope_top__rs_inst__unnamedblk3;
+    VerilatedScope __Vscope_top__rs_inst__unnamedblk4;
 
     // CONSTRUCTORS
     Vtop__Syms(VerilatedContext* contextp, const char* namep, Vtop* modelp);

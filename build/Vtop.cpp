@@ -11,16 +11,8 @@ Vtop::Vtop(VerilatedContext* _vcontextp__, const char* _vcname__)
     , vlSymsp{new Vtop__Syms(contextp(), _vcname__, this)}
     , clk{vlSymsp->TOP.clk}
     , reset_n{vlSymsp->TOP.reset_n}
-    , dmem_rlen{vlSymsp->TOP.dmem_rlen}
-    , dmem_wlen{vlSymsp->TOP.dmem_wlen}
-    , dmem_wen{vlSymsp->TOP.dmem_wen}
-    , dmem_ren{vlSymsp->TOP.dmem_ren}
     , imem_rdata{vlSymsp->TOP.imem_rdata}
     , imem_addr{vlSymsp->TOP.imem_addr}
-    , dmem_raddr{vlSymsp->TOP.dmem_raddr}
-    , dmem_rdata{vlSymsp->TOP.dmem_rdata}
-    , dmem_waddr{vlSymsp->TOP.dmem_waddr}
-    , dmem_wdata{vlSymsp->TOP.dmem_wdata}
     , rootp{&(vlSymsp->TOP)}
 {
     // Register model with the context

@@ -1,0 +1,124 @@
+
+./build/rename_test.elf:     file format elf64-littleriscv
+
+
+Disassembly of section .text:
+
+0000000080000000 <_start>:
+    80000000:	00a00093          	li	ra,10
+    80000004:	01400113          	li	sp,20
+    80000008:	002081b3          	add	gp,ra,sp
+    8000000c:	40118233          	sub	tp,gp,ra
+    80000010:	003200b3          	add	ra,tp,gp
+    80000014:	001082b3          	add	t0,ra,ra
+    80000018:	00000013          	nop
+    8000001c:	00000013          	nop
+	...
+
+0000000080001020 <_exit>:
+    80001020:	0000006f          	j	80001020 <_exit>
+
+0000000080001024 <_fault>:
+    80001024:	0000006f          	j	80001024 <_fault>
+
+0000000080001028 <main>:
+    80001028:	ff010113          	addi	sp,sp,-16
+    8000102c:	00813423          	sd	s0,8(sp)
+    80001030:	01010413          	addi	s0,sp,16
+    80001034:	00a00093          	li	ra,10
+    80001038:	01400113          	li	sp,20
+    8000103c:	002081b3          	add	gp,ra,sp
+    80001040:	40118233          	sub	tp,gp,ra
+    80001044:	003200b3          	add	ra,tp,gp
+    80001048:	001082b3          	add	t0,ra,ra
+    8000104c:	00000793          	li	a5,0
+    80001050:	00078513          	mv	a0,a5
+    80001054:	00813403          	ld	s0,8(sp)
+    80001058:	01010113          	addi	sp,sp,16
+    8000105c:	00008067          	ret
+
+Disassembly of section .eh_frame:
+
+0000000080001060 <_bss_start-0x38>:
+    80001060:	0010                	.insn	2, 0x0010
+    80001062:	0000                	.insn	2, 0x
+    80001064:	0000                	.insn	2, 0x
+    80001066:	0000                	.insn	2, 0x
+    80001068:	00527a03          	.insn	4, 0x00527a03
+    8000106c:	7c01                	.insn	2, 0x7c01
+    8000106e:	0101                	.insn	2, 0x0101
+    80001070:	00020d1b          	sext.w	s10,tp
+    80001074:	0020                	.insn	2, 0x0020
+    80001076:	0000                	.insn	2, 0x
+    80001078:	0018                	.insn	2, 0x0018
+    8000107a:	0000                	.insn	2, 0x
+    8000107c:	ffac                	.insn	2, 0xffac
+    8000107e:	ffff                	.insn	2, 0xffff
+    80001080:	0038                	.insn	2, 0x0038
+    80001082:	0000                	.insn	2, 0x
+    80001084:	4400                	.insn	2, 0x4400
+    80001086:	100e                	.insn	2, 0x100e
+    80001088:	8844                	.insn	2, 0x8844
+    8000108a:	4402                	.insn	2, 0x4402
+    8000108c:	080c                	.insn	2, 0x080c
+    8000108e:	6400                	.insn	2, 0x6400
+    80001090:	0cc8                	.insn	2, 0x0cc8
+    80001092:	1002                	.insn	2, 0x1002
+    80001094:	0e44                	.insn	2, 0x0e44
+	...
+
+Disassembly of section .riscv.attributes:
+
+0000000000000000 <.riscv.attributes>:
+   0:	4d41                	.insn	2, 0x4d41
+   2:	0000                	.insn	2, 0x
+   4:	7200                	.insn	2, 0x7200
+   6:	7369                	.insn	2, 0x7369
+   8:	01007663          	bgeu	zero,a6,14 <_start-0x7fffffec>
+   c:	00000043          	fmadd.s	ft0,ft0,ft0,ft0,rne
+  10:	1004                	.insn	2, 0x1004
+  12:	7205                	.insn	2, 0x7205
+  14:	3676                	.insn	2, 0x3676
+  16:	6934                	.insn	2, 0x6934
+  18:	7032                	.insn	2, 0x7032
+  1a:	5f31                	.insn	2, 0x5f31
+  1c:	326d                	.insn	2, 0x326d
+  1e:	3070                	.insn	2, 0x3070
+  20:	615f 7032 5f31      	.insn	6, 0x5f317032615f
+  26:	3266                	.insn	2, 0x3266
+  28:	3270                	.insn	2, 0x3270
+  2a:	645f 7032 5f32      	.insn	6, 0x5f327032645f
+  30:	697a                	.insn	2, 0x697a
+  32:	32727363          	bgeu	tp,t2,358 <_start-0x7ffffca8>
+  36:	3070                	.insn	2, 0x3070
+  38:	7a5f 6669 6e65      	.insn	6, 0x6e6566697a5f
+  3e:	32696563          	bltu	s2,t1,368 <_start-0x7ffffc98>
+  42:	3070                	.insn	2, 0x3070
+  44:	7a5f 6d6d 6c75      	.insn	6, 0x6c756d6d7a5f
+  4a:	7031                	.insn	2, 0x7031
+  4c:	0030                	.insn	2, 0x0030
+
+Disassembly of section .comment:
+
+0000000000000000 <.comment>:
+   0:	3a434347          	fmsub.d	ft6,ft6,ft4,ft7,rmm
+   4:	2820                	.insn	2, 0x2820
+   6:	6255                	.insn	2, 0x6255
+   8:	6e75                	.insn	2, 0x6e75
+   a:	7574                	.insn	2, 0x7574
+   c:	3120                	.insn	2, 0x3120
+   e:	2e332e33          	.insn	4, 0x2e332e33
+  12:	2d30                	.insn	2, 0x2d30
+  14:	7536                	.insn	2, 0x7536
+  16:	7562                	.insn	2, 0x7562
+  18:	746e                	.insn	2, 0x746e
+  1a:	3275                	.insn	2, 0x3275
+  1c:	327e                	.insn	2, 0x327e
+  1e:	2e34                	.insn	2, 0x2e34
+  20:	3430                	.insn	2, 0x3430
+  22:	322e                	.insn	2, 0x322e
+  24:	2029                	.insn	2, 0x2029
+  26:	3331                	.insn	2, 0x3331
+  28:	332e                	.insn	2, 0x332e
+  2a:	302e                	.insn	2, 0x302e
+	...

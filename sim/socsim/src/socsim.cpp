@@ -15,14 +15,17 @@
 #include "include/sim_mem.h"
 #include "include/utils.h"
 
+riscv64_CPU_state cpu;
+march_CPU_state march_cpu;
+
 static int diff_test_port = 1234;
 
 extern "C" void init_disasm(const char* triple);
 extern "C" void disassemble(char* str, int size, uint64_t pc, uint8_t* code,
                             int nbyte);
 int core_init(int argc, char** argv);
-extern std::pair<uint64_t, uint64_t> core_run_once();
-extern void core_pass_registers(uint64_t* reg);
+extern CommitEvent core_run_once();
+extern void core_pass_registers(uint64_t* isa, uint64_t* phr);
 
 std::map<uint64_t, uint32_t> imap;
 extern sim_memory mem;
@@ -34,26 +37,34 @@ void sim_disassmble(uint64_t cur_pc) {
     uint8_t* p = buffer;
     for (int i = 0; i < 4; i++) p += snprintf((char*)p, 4, " %02x", inst[i]);
     memset(p++, ' ', 1);
-    disassemble((char*)p, buffer + sizeof(buffer) - p, cur_pc, (uint8_t*)&instr,
-                4);
+    disassemble((char*)p, buffer + sizeof(buffer) - p, cur_pc, (uint8_t*)&instr, 4);
     printf("0x%lx: %s\n", cur_pc, buffer);
 }
 
-void execute_once(uint64_t count, uint64_t& next_pc) {
+void apply_commit(const CommitEvent& event)
+{
+    if (event.wen && event.rd != 0)
+        cpu.gpr[event.rd] = event.data;
+    
+    cpu.pc = event.pc;
+}
+
+void execute_once(uint64_t count) {
     for (uint64_t i = 1; i <= count; i++) {
-        std::tie(cpu.pc, next_pc) = core_run_once();  // next pc
-        sim_disassmble(cpu.pc);
-        core_pass_registers(cpu.gpr);
-        if (!difftest_step(cpu.pc, next_pc)) {
+        CommitEvent event = core_run_once();  // next pc
+        apply_commit(event);
+        sim_disassmble(event.pc);
+        core_pass_registers(march_cpu.gpr, march_cpu.phr);
+        if (!difftest_step(cpu.pc, event.next_pc)) {
             break;
         }
         if (check_break_points()) {
             break;
         }
-        if (next_pc == END_TRAP_ADDR) {
+        if (event.next_pc == END_TRAP_ADDR) {
             std::cout << GREEN << "[INFO] Simulation ended" << RESET << "\n";
             break;
-        } else if (next_pc == FAULT_TRAP_ADDR) {
+        } else if (event.next_pc == FAULT_TRAP_ADDR) {
             std::cout << RED << "[ERR] Simulation exited with errors" << RESET
                       << "\n";
             break;
@@ -85,18 +96,19 @@ void add_watch(std::string command) {
 
 void execute_and_monitor() {
     string command;
-    uint64_t next_pc;
     do {
         cout << "(soc): ";
         getline(std::cin, command);
         if (command == "s") {
-            execute_once(1, next_pc);
+            execute_once(1);
         } else if (command == "c") {
-            execute_once(-1, next_pc);
+            execute_once(-1);
         } else if (COMMAND_STARTS_WITH("b")) {
             add_watch(command);
-        } else if (command == "info") {
+        } else if (command == "info r") {
             isa_reg_display();
+        } else if (command == "info p") {
+            phr_reg_display();
         } else if (COMMAND_STARTS_WITH("x")) {
             scan_memory(command);
         } else if (command == "exit") {

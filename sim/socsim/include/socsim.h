@@ -11,8 +11,6 @@
 // void axi_mem_connect(axi4_ptr<64,64,4> &ptr);
 // extern void difftest_init(char *ref_so_file, long img_size, int port);
 // extern Vcore *dut;
-riscv64_CPU_state cpu;
-
 
 static void welcome()
 {

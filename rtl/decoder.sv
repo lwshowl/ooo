@@ -1,4 +1,4 @@
-import isa_wrap::uOps;
+import march_wrap::uOps;
 import riscv64::rv64_instr;
 
 module decoder (
@@ -16,6 +16,7 @@ module decoder (
     always_comb begin
         rv64_inst = '{default: 0};
         uop = '{default: 0};
+        imm = '{default: 0};
 
         opcode = inst[6:0];
         rs1 = inst[19:15];
@@ -41,7 +42,7 @@ module decoder (
         rv64_inst.sltiu = opcode == 7'b0010011 && func3 == 3'b011;
         rv64_inst.xori = opcode == 7'b0010011 && func3 == 3'b100;
         rv64_inst.srli = opcode == 7'b0010011 && func3 == 3'b101 && func7[6:1] == 6'b000000;
-        rv64_inst.srai = opcode == 7'b0010011 && func3 == 3'b101 && func7[6:1] == 6'b000000;
+        rv64_inst.srai = opcode == 7'b0010011 && func3 == 3'b101 && func7[6:1] == 6'b010000;
         rv64_inst.ori = opcode == 7'b0010011 && func3 == 3'b110;
         rv64_inst.andi = opcode == 7'b0010011 && func3 == 3'b111;
         // opcode 7b'0010111
@@ -107,24 +108,36 @@ module decoder (
 
         imm = 64'd0;
 
-        // for i types
-        if (opcode == 7'b0000011 || opcode == 7'b0010011 || opcode == 7'b0011011)
-            imm = {{52{inst[31]}}, inst[31:20]};
-        // for s types
-        else if (opcode == 7'b0100011) imm = {{52{inst[31]}}, inst[31:25], inst[11:7]};
-        // for b types
-        else if (opcode == 7'b1100011)
-            imm = {{51{inst[31]}}, inst[31], inst[7], inst[30:25], inst[11:8], 1'b0};
-        // for u types
-        else if (opcode == 7'b0110111 || opcode == 7'b0010111)
-            imm = {{32{inst[31]}}, inst[31:12], 12'd0};
-        // for j types
-        else if (opcode == 7'b1101111)
-            imm = {{43{inst[31]}}, inst[31], inst[19:12], inst[20], inst[30:21], 1'b0};
-
         uop.rs1 = rs1;
         uop.rs2 = rs2;
         uop.rd = rd;
+
+        // for i types
+        if (opcode == 7'b0000011 || opcode == 7'b0010011 || opcode == 7'b0011011 || opcode == 7'b1100111) begin
+            imm = {{52{inst[31]}}, inst[31:20]};
+            uop.rs2 = 0;
+        end
+        // for s types
+        else if (opcode == 7'b0100011) begin
+            imm = {{52{inst[31]}}, inst[31:25], inst[11:7]};
+        end
+        // for b types
+        else if (opcode == 7'b1100011) begin
+            imm = {{51{inst[31]}}, inst[31], inst[7], inst[30:25], inst[11:8], 1'b0};
+        end
+        // for u types
+        else if (opcode == 7'b0110111 || opcode == 7'b0010111) begin
+            imm = {{32{inst[31]}}, inst[31:12], 12'd0};
+            uop.rs1 = 0;
+            uop.rs2 = 0;
+        end
+        // for j types
+        else if (opcode == 7'b1101111) begin
+            imm = {{43{inst[31]}}, inst[31], inst[19:12], inst[20], inst[30:21], 1'b0};
+            uop.rs1 = 0;
+            uop.rs2 = 0;
+        end
+
         uop.imm = imm;
 
         uop.rmem = rv64_inst.lb || rv64_inst.lh || rv64_inst.lw || rv64_inst.lbu || rv64_inst.lhu || rv64_inst.lwu || rv64_inst.ld;

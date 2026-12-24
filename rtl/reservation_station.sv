@@ -1,0 +1,103 @@
+import march_wrap::renamed_uop_t;
+import march_wrap::rs_entry_t;
+
+module reservation_station (
+    input clk,
+    input reset_n,
+
+    // rename input
+    input logic rename_valid,
+    input renamed_uop_t renamed_uop,
+    input [3:0] dispatch_rob_idx,
+    
+    // busy table input
+    input logic prs1_ready,
+    input logic prs2_ready,
+    
+    // alu input
+    input logic alu_ready,
+    input logic wakeup_valid,
+    input logic [5:0] wakeup_pdst,
+
+    // rs readiness
+    output logic rs_ready,
+    output logic issue_valid,
+    output renamed_uop_t issue_uop
+);
+
+    rs_entry_t rs_entries [0:7];
+    logic entries_ready [0:7];
+    logic [2:0] next_entry;
+    logic [2:0] issue_entry;
+
+    generate
+        for (genvar i = 0; i < 8;i ++) begin: gen_ready
+            assign entries_ready[i] = rs_entries[i].rs1_ready && rs_entries[i].rs2_ready && 
+                                        rs_entries[i].valid;
+        end
+    endgenerate
+
+    assign issue_uop = rs_entries[issue_entry].renamed_uop;
+
+    always_ff @(posedge clk, negedge reset_n) begin
+        if (!reset_n) begin
+           for (int i = 0; i < 8; i++) begin
+                rs_entries[i].valid <= 0;
+           end
+        end else begin
+            if (rename_valid && rs_ready) begin
+                $display("[rs] dispatch entry:%d at pc:%x has_pdst:%d target:%d, new_pdst:%d, old_pdst:%d",
+                            next_entry, renamed_uop.pc, renamed_uop.has_pdst, renamed_uop.uop.rd, 
+                            renamed_uop.new_pdst, renamed_uop.old_pdst);
+                
+                rs_entries[next_entry].valid <= 1;
+                rs_entries[next_entry].renamed_uop <= renamed_uop;
+                rs_entries[next_entry].rs1_ready <= prs1_ready; 
+                rs_entries[next_entry].rs2_ready <= prs2_ready;
+                rs_entries[next_entry].renamed_uop.rob_idx <= dispatch_rob_idx;
+            end
+
+            if (alu_ready && issue_valid) begin
+                $display("[rs] issue entry:%d at pc:%x has_pdst:%d target:%d, new_pdst:%d, old_pdst:%d",
+                issue_entry, rs_entries[issue_entry].renamed_uop.pc, 
+                rs_entries[issue_entry].renamed_uop.has_pdst,
+                 rs_entries[issue_entry].renamed_uop.uop.rd, 
+                rs_entries[issue_entry].renamed_uop.new_pdst, 
+                rs_entries[issue_entry].renamed_uop.old_pdst);
+
+                rs_entries[issue_entry].valid <= 0;
+            end
+
+            for (int i = 0; i < 8; i++) begin
+                if (wakeup_valid && !rs_entries[i].rs1_ready && rs_entries[i].valid) begin
+                    rs_entries[i].rs1_ready <= rs_entries[i].renamed_uop.prs1 == wakeup_pdst;
+                end
+                if (wakeup_valid && !rs_entries[i].rs2_ready && rs_entries[i].valid) begin
+                    rs_entries[i].rs2_ready <= rs_entries[i].renamed_uop.prs2 == wakeup_pdst;
+                end
+            end
+        end
+    end
+
+    always_comb begin
+        rs_ready = '0;
+        next_entry = '0;
+        issue_entry = '0;
+        issue_valid = '0;
+
+        for (int i = 0; i < 8; i++) begin
+            rs_ready |= ~rs_entries[i].valid; 
+            if (!rs_entries[i].valid) begin
+                next_entry = i[2:0];
+            end
+        end
+
+        for (int i = 7; i >= 0; i--) begin
+            if (entries_ready[i]) begin
+                issue_entry = i[2:0];
+                issue_valid = 1;
+            end
+        end
+    end
+
+endmodule

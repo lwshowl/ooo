@@ -27,16 +27,8 @@ class alignas(VL_CACHE_LINE_BYTES) Vtop VL_NOT_FINAL : public VerilatedModel {
     // propagate new values into/out from the Verilated model.
     VL_IN8(&clk,0,0);
     VL_IN8(&reset_n,0,0);
-    VL_OUT8(&dmem_rlen,4,0);
-    VL_OUT8(&dmem_wlen,4,0);
-    VL_OUT8(&dmem_wen,0,0);
-    VL_OUT8(&dmem_ren,0,0);
     VL_IN(&imem_rdata,31,0);
     VL_OUT64(&imem_addr,63,0);
-    VL_OUT64(&dmem_raddr,63,0);
-    VL_IN64(&dmem_rdata,63,0);
-    VL_OUT64(&dmem_waddr,63,0);
-    VL_OUT64(&dmem_wdata,63,0);
 
     // CELLS
     // Public to allow access to /* verilator public */ items.

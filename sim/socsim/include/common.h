@@ -12,3 +12,19 @@ typedef struct {
   word_t gpr[32];
   vaddr_t pc;
 } riscv64_CPU_state;
+
+typedef struct {
+  word_t gpr[32];
+  word_t phr[64];
+  vaddr_t pc;
+} march_CPU_state;
+
+struct CommitEvent {
+    uint64_t pc;
+    uint64_t next_pc;
+    uint32_t inst;
+
+    bool     wen;
+    uint8_t  rd;
+    uint64_t data;
+};

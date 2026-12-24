@@ -3,17 +3,17 @@ SIM := sim/sim_main.cpp
 BUILD := ./build
 TARGET ?= ./sim/cpu_test/build/basic_test.bin
 
-SRCS := rtl/macros.sv rtl/isa_wrap.sv rtl/riscv64.sv
-SRCS += rtl/exe_dmem_reg.sv rtl/id_exe_reg.sv rtl/if_id_reg.sv rtl/dmem_wb_reg.sv
-SRCS += rtl/alu_bypass.sv rtl/dmem_bypass.sv rtl/branch_resolver.sv
-SRCS += rtl/decoder.sv rtl/pc.sv rtl/top.sv rtl/regfile.sv rtl/alu.sv rtl/dmem.sv
+SRCS := rtl/interfaces/riscv64.sv rtl/interfaces/march_wrap.sv
+SRCS += rtl/rename.sv rtl/rat.sv rtl/free_list.sv rtl/top.sv
+SRCS += rtl/physical_regfile.sv rtl/rename_exe_reg.sv rtl/if_id_reg.sv rtl/pc.sv
+SRCS += rtl/decoder.sv rtl/alu.sv rtl/rob.sv rtl/reservation_station.sv rtl/busy_table.sv
 
 CFLAGS := -fPIC -g -O3
 LDFLAGS := -g -on-pie ../sim/socsim/build/socsim.a
 LDFLAGS += $(shell llvm-config-14 --libs all)
 
 lint:
-	@-verilator -Wall -Wpedantic --lint-only $(SRCS) --top-module top
+	@verilator -Wall -Wpedantic --lint-only $(SRCS) --top-module top
 
 env: executable
 	make -C ./sim/socsim all IMAGE=./sim/cpu_test/build/$(TARGET).bin

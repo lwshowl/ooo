@@ -20,8 +20,7 @@ bool difftest_checkregs(riscv64_CPU_state* ref_r, vaddr_t pc) {
     bool state = true;
 
     for (int i = 0; i <= 31 && state > 0; i++)
-        state =
-            difftest_check_reg(reg_name(i, 8), pc, ref_r->gpr[i], cpu.gpr[i]);
+        state &= difftest_check_reg(reg_name(i, 8), pc, ref_r->gpr[i], cpu.gpr[i]);
 
     return state;
 }
