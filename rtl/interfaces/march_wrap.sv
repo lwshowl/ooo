@@ -2,6 +2,14 @@ package march_wrap;
 
     import riscv64::rv64_instr;
 
+    typedef enum logic [2:0] {
+        INT,
+        MUL,
+        FLOAT,
+        BRANCH,
+        CSR
+    } inst_type_t;
+
     typedef struct packed {
         logic [4:0] rs1;
         logic [4:0] rs2;
@@ -13,6 +21,7 @@ package march_wrap;
         logic jump;
         logic [4:0] rmem_len;
         logic [4:0] wmem_len;
+        inst_type_t inst_type;
     } uOps;
 
     typedef struct packed {

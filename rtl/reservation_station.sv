@@ -24,7 +24,6 @@ module reservation_station (
     output logic issue_valid,
     output renamed_uop_t issue_uop
 );
-
     rs_entry_t rs_entries [0:7];
     logic entries_ready [0:7];
     logic [2:0] next_entry;
@@ -46,10 +45,11 @@ module reservation_station (
            end
         end else begin
             if (rename_valid && rs_ready) begin
-                $display("[rs] dispatch entry:%d at pc:%x has_pdst:%d target:%d, new_pdst:%d, old_pdst:%d",
-                            next_entry, renamed_uop.pc, renamed_uop.has_pdst, renamed_uop.uop.rd, 
-                            renamed_uop.new_pdst, renamed_uop.old_pdst);
-                
+                `ifdef DEBUG
+                    $display("[cycle:%0d][rs] dispatch entry:%d at pc:%x has_pdst:%d target:%d, new_pdst:%d, old_pdst:%d",
+                                $root.top.cycle, next_entry, renamed_uop.pc, renamed_uop.has_pdst, renamed_uop.uop.rd, 
+                                renamed_uop.new_pdst, renamed_uop.old_pdst);
+                `endif                    
                 rs_entries[next_entry].valid <= 1;
                 rs_entries[next_entry].renamed_uop <= renamed_uop;
                 rs_entries[next_entry].rs1_ready <= prs1_ready; 
@@ -58,13 +58,15 @@ module reservation_station (
             end
 
             if (alu_ready && issue_valid) begin
-                $display("[rs] issue entry:%d at pc:%x has_pdst:%d target:%d, new_pdst:%d, old_pdst:%d",
-                issue_entry, rs_entries[issue_entry].renamed_uop.pc, 
-                rs_entries[issue_entry].renamed_uop.has_pdst,
-                 rs_entries[issue_entry].renamed_uop.uop.rd, 
-                rs_entries[issue_entry].renamed_uop.new_pdst, 
-                rs_entries[issue_entry].renamed_uop.old_pdst);
-
+                `ifdef DEBUG
+                    $display("[cycle:%0d][rs] issue entry:%d at pc:%x has_pdst:%d target:%d, new_pdst:%d, old_pdst:%d",
+                    $root.top.cycle, issue_entry, rs_entries[issue_entry].renamed_uop.pc, 
+                    rs_entries[issue_entry].renamed_uop.has_pdst,
+                    rs_entries[issue_entry].renamed_uop.uop.rd, 
+                    rs_entries[issue_entry].renamed_uop.new_pdst, 
+                    rs_entries[issue_entry].renamed_uop.old_pdst);
+                `endif
+                
                 rs_entries[issue_entry].valid <= 0;
             end
 

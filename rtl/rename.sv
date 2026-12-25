@@ -50,7 +50,7 @@ module rename (
     assign rename_ready = rob_ready && (!need_pdst || alloc_valid);
     assign rename_fire = decode_valid && rename_ready;
     assign rename_en = rename_fire && need_pdst;
-    
+
     rat rat_inst (
         .clk(clk),
         .reset_n(reset_n),

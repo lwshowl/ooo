@@ -4,13 +4,18 @@ BUILD := ./build
 TARGET ?= ./sim/cpu_test/build/basic_test.bin
 
 SRCS := rtl/interfaces/riscv64.sv rtl/interfaces/march_wrap.sv
-SRCS += rtl/rename.sv rtl/rat.sv rtl/free_list.sv rtl/top.sv
-SRCS += rtl/physical_regfile.sv rtl/rename_exe_reg.sv rtl/if_id_reg.sv rtl/pc.sv
-SRCS += rtl/decoder.sv rtl/alu.sv rtl/rob.sv rtl/reservation_station.sv rtl/busy_table.sv
+SRCS += $(wildcard rtl/*.sv rtl/verifications/*.sv)
+
 
 CFLAGS := -fPIC -g -O3
 LDFLAGS := -g -on-pie ../sim/socsim/build/socsim.a
 LDFLAGS += $(shell llvm-config-14 --libs all)
+
+DEBUG ?= 0
+
+ifeq ($(DEBUG),1)
+    VERILATOR_FLAGS += -DDEBUG
+endif
 
 lint:
 	@verilator -Wall -Wpedantic --lint-only $(SRCS) --top-module top
@@ -23,7 +28,7 @@ executable:
 
 model: env
 	@-rm ./build/Vtop
-	@verilator -Wall -Wpedantic --cc \
+	@verilator $(VERILATOR_FLAGS) --assert -Wall -Wpedantic --cc \
 		$(SRCS) \
 		--top-module top \
 		--exe $(SIM) \

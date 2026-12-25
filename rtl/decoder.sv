@@ -1,5 +1,9 @@
 import march_wrap::uOps;
+import march_wrap::inst_type_t;
+import march_wrap::MUL;
+import march_wrap::INT;
 import riscv64::rv64_instr;
+
 
 module decoder (
     input logic [31:0] inst,
@@ -15,8 +19,11 @@ module decoder (
 
     always_comb begin
         rv64_inst = '{default: 0};
-        uop = '{default: 0};
         imm = '{default: 0};
+        uop = '{
+            inst_type: INT,
+            default: '0
+        };
 
         opcode = inst[6:0];
         rs1 = inst[19:15];
@@ -111,6 +118,9 @@ module decoder (
         uop.rs1 = rs1;
         uop.rs2 = rs2;
         uop.rd = rd;
+        uop.inst_type = INT;
+        uop.inst_type = (rv64_inst.mul || rv64_inst.mulh || rv64_inst.mulhsu || rv64_inst.mulhu) ? 
+                            MUL : uop.inst_type;
 
         // for i types
         if (opcode == 7'b0000011 || opcode == 7'b0010011 || opcode == 7'b0011011 || opcode == 7'b1100111) begin

@@ -1,6 +1,8 @@
     import march_wrap::uOps;
+    import march_wrap::inst_type_t;
     import riscv64::rv64_instr;
-
+    import march_wrap::MUL;
+    
     module alu (
         /* verilator lint_off UNUSEDSIGNAL */
         input uOps uop,
@@ -8,7 +10,9 @@
         input logic [63:0] rs2,
         input logic [63:0] pc,
         input rv64_instr rv64_inst,
-        output logic [63:0] result
+        input inst_type_t inst_type,
+        output logic [63:0] result,
+        output logic result_valid
     );
 
         logic [31:0] res_tmp_32;
@@ -20,6 +24,7 @@
             res_tmp = 64'd0;
             res_tmp_32 = 32'd0;
             res_tmp_128 = 128'd0;
+            result_valid = inst_type != MUL;
 
             if (rv64_inst.lb || rv64_inst.lh || rv64_inst.lw ||
                 rv64_inst.lbu || rv64_inst.lhu || rv64_inst.lwu ||  rv64_inst.ld) begin

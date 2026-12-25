@@ -2,20 +2,13 @@ import riscv64::rv64_instr;
 import march_wrap::uOps;
 import march_wrap::renamed_uop_t;
 import march_wrap::rob_entry_t;
+import march_wrap::inst_type_t;
 
 module top (
     input logic clk,
     input logic reset_n,
     input logic [31:0] imem_rdata,
     output logic [63:0] imem_addr
-    // output logic [63:0] dmem_raddr,
-    // output logic [4:0] dmem_rlen,
-    // output logic [4:0] dmem_wlen,
-    // input logic [63:0] dmem_rdata,
-    // output logic [63:0] dmem_waddr,
-    // output logic [63:0] dmem_wdata,
-    // output logic dmem_wen,
-    // output logic dmem_ren
 );
     // if-id intermediates
     logic        pc_valid;
@@ -36,7 +29,7 @@ module top (
     logic [4:0] commit_rd;
     logic [5:0] commit_pdst;
     logic [63:0] commit_data;
-
+ 
     /* verilator lint_off UNUSEDSIGNAL */
     logic rename_rdy; 
     renamed_uop_t renamed_uops;
@@ -60,6 +53,13 @@ module top (
     logic rs_issue_valid;
     renamed_uop_t rs_issue_uops;
 
+    logic multiplier_ready;
+    logic multiplier_res_valid;
+    logic [63:0] multiplier_result;
+    renamed_uop_t multiplier_res_uop;
+
+    logic integer_alu_valid;
+
     assign imem_addr = pc_val;
     assign commit_pc = rob_retire_entry.pc;
     assign commit_inst_raw = rob_retire_entry.inst_raw;
@@ -69,6 +69,25 @@ module top (
     assign commit_valid = rob_retire_valid;
     assign commit_data = rob_retire_entry.rob_data;
 
+    /* verilator lint_off SYNCASYNCNET */
+    assert property (
+    @(posedge clk) disable iff (!reset_n)
+        rs_issue_valid |-> 
+            busy_table_inst.busy_bitmap[rs_issue_uops.prs1] == 0 &&
+            busy_table_inst.busy_bitmap[rs_issue_uops.prs2] == 0
+    );
+
+    generate
+        for (genvar i = 0; i < 64; i++) begin: gen_assert
+            assert property (
+                @(posedge clk) disable iff (!reset_n)
+                $fell(busy_table_inst.busy_bitmap[i]) |->
+                    $past(prf_inst.wb_en && prf_inst.wb_pdst == i[5:0])
+            );
+        end
+    endgenerate
+    /* verilator lint_on SYNCASYNCNET */
+    
     pc pc_inst (
         .clk(clk),
         .reset_n(reset_n),
@@ -145,7 +164,7 @@ module top (
         .prs1_ready(rs_prs1_ready),
         .prs2_ready(rs_prs2_ready),
         // alu input
-        .alu_ready(1'b1),
+        .alu_ready(!multiplier_res_valid),
         .wakeup_valid(rs_issue_uops.valid && rs_issue_uops.has_pdst),
         .wakeup_pdst(rs_issue_uops.new_pdst),
         // rs readiness
@@ -154,13 +173,31 @@ module top (
         .issue_uop(rs_issue_uops)
     );
 
+    multiplier mult_inst(
+        .clk(clk),
+        .reset_n(reset_n),
+
+        .prs_valid(rs_issue_uops.valid && rs_issue_uops.uop.inst_type == MUL),
+        .prs1(prs1_data),
+        .prs2(prs2_data),
+        .rv64_inst(rs_issue_uops.inst),
+        .rs_entry(rs_issue_uops),
+
+        .ready(multiplier_ready),
+        .result_valid(multiplier_res_valid),
+        .result_entry(multiplier_res_uop),
+        .result(multiplier_result)
+    );
+
     alu alu_inst (
         .uop(rs_issue_uops.uop),
         .rs1(prs1_data),
         .rs2(prs2_data),
+        .inst_type(rs_issue_uops.uop.inst_type),
         .pc(rs_issue_uops.pc),
         .rv64_inst(rs_issue_uops.inst),
-        .result(alu_res)
+        .result(alu_res),
+        .result_valid(integer_alu_valid)
     );
 
     physical_regfile prf_inst (
@@ -187,12 +224,22 @@ module top (
         .alloc_ready(rob_alloc_rdy),
         .alloc_idx(rob_alloc_idx),
         // Execution completion
-        .complete_valid(rs_issue_uops.valid),
-        .complete_idx(rs_issue_uops.rob_idx),
-        .complete_data(alu_res),
+        .complete_valid((integer_alu_valid && rs_issue_uops.valid) || (multiplier_res_valid && multiplier_res_uop.valid)),
+        .complete_idx(multiplier_res_valid ? multiplier_res_uop.rob_idx : rs_issue_uops.rob_idx),
+        .complete_data(multiplier_res_valid ? multiplier_result : alu_res),
         // Retirement
         .commit_valid(rob_retire_valid),
         .commit_entry(rob_retire_entry)
     );
+
+    `ifndef SYNTHESIS
+        longint unsigned cycle;
+        always_ff @(posedge clk or negedge reset_n) begin
+            if (!reset_n)
+                cycle <= 0;
+            else
+                cycle <= cycle + 1;
+        end
+    `endif
 
 endmodule
