@@ -1,79 +1,88 @@
 import riscv64::rv64_instr;
 import march_wrap::renamed_uop_t;
 import march_wrap::rs_entry_t;
-
+/* verilator lint_off UNUSEDSIGNAL */
 module multiplier (
     input clk,
     input reset_n,
 
-    input prs_valid,
+    input data_valid,
     input [63:0] prs1,
     input [63:0] prs2,
-    input rv64_instr rv64_inst,
     input renamed_uop_t rs_entry,
 
+    input logic commit_ready,
     output logic ready,
     output logic result_valid,
     output renamed_uop_t result_entry,
     output logic [63:0] result
 );
 
-    logic [63:0] rs1, rs2;
-    logic [2:0] exe_cycles;
-    logic [31:0] res_tmp_32;
-    /* verilator lint_off UNUSEDSIGNAL */
-    logic [127:0] res_tmp_128;
-    /* verilator lint_off UNUSEDSIGNAL */
+    renamed_uop_t rs_uops [0:1];
+    logic a_signed;
+    logic b_signed;
+    logic [127:0] multiplier_result;
+    rv64_instr rv64_inst;
 
-    rv64_instr inst_store;
-    renamed_uop_t rs_entry_store;
 
-    assign ready = exe_cycles == '0;
-    assign result_entry = rs_entry_store;
+    assign rv64_inst = rs_entry.inst;
+    assign a_signed = rv64_inst.mul || rv64_inst.mulh || rv64_inst.mulhsu || rv64_inst.mulw;
+    assign b_signed = rv64_inst.mul || rv64_inst.mulh || rv64_inst.mulw;
+
+    assign ready = (result_entry.valid && commit_ready) || !result_entry.valid;
+    assign result_entry = rs_uops[1];
+    assign result_valid = rs_uops[1].valid;
 
     always_ff @(posedge clk, negedge reset_n) begin
         if (!reset_n) begin
-            result_valid <= 0;
-            exe_cycles <= 3'd0;
+            for (int i = 0; i < 2; i++) begin
+                rs_uops[i].valid <= 0;
+            end
         end else begin
-            if (prs_valid && rs_entry.valid && ready) begin
-                inst_store <= rv64_inst;
-                rs1 <= prs1;
-                rs2 <= prs2;
-                exe_cycles <= 3'd3;
-                rs_entry_store <= rs_entry;
-                result_valid <= 0;
+            // rs_uops[2] <= rs_uops[1];
+            rs_uops[1] <= rs_uops[0];
+            `ifdef DEBUG
+            if (commit_ready && rs_uops[1].valid) begin
+                    $display("[cycle:%0d][multiplier] commit pc:%x", $root.top.cycle, rs_uops[1].pc); 
             end
-            if (exe_cycles > 0) begin
-                exe_cycles <= exe_cycles - 3'd1;
-                result_valid <= exe_cycles == 3'd1;
-                if (exe_cycles == 3'd1) begin
-                end
-            end
+            `endif
             if (result_valid) begin
-                result_valid <= 0;
+                // $display("multiplier result valid"); 
+            end
+            if (data_valid && rs_entry.valid) begin
+                `ifdef DEBUG
+                    $display("[cycle:%0d][multiplier] alloc pc: %x", $root.top.cycle, rs_entry.pc); 
+                `endif
+                rs_uops[0] <= rs_entry;
+            end else begin
+                rs_uops[0] <= 0;
             end
         end
     end
 
+    // 3 stage pipelied multiplier
+    wallace_multiplier #(.WIDTH(64)) wm_inst (
+        .clk(clk),
+        .reset_n(reset_n),
+        .a(prs1),
+        .b(prs2),
+        .a_signed(a_signed),
+        .b_signed(b_signed),
+        .result(multiplier_result)
+    );
+
     always_comb begin
-        result = '0;
-        res_tmp_128 = '0;
-        res_tmp_32 = '0;
-        if (inst_store.mul) begin
-            result = $signed(rs1) * $signed(rs2);
-        end else if (inst_store.mulh) begin
-            res_tmp_128 = $signed(rs1) * $signed(rs2);
-            result = res_tmp_128[127:64];
-        end else if (inst_store.mulhsu) begin
-            res_tmp_128 = $signed({rs1[63], rs1}) * $signed({1'b0, rs2});
-            result = res_tmp_128[127:64];
-        end else if(inst_store.mulhu) begin
-            res_tmp_128 = $unsigned(rs1) * $unsigned(rs2);
-            result = res_tmp_128[127:64];
-        end else if (inst_store.mulw) begin
-            res_tmp_32 = $signed(rs1[31:0]) * $signed(rs2[31:0]);
-            result = {{32{res_tmp_32[31]}}, res_tmp_32[31:0]};
+        result = 0;
+        if (result_entry.inst.mul) begin
+            result = multiplier_result[63:0];
+        end else if (result_entry.inst.mulh) begin
+            result = multiplier_result[127:64];
+        end else if (result_entry.inst.mulhsu) begin
+            result = multiplier_result[127:64];
+        end else if(result_entry.inst.mulhu) begin
+            result = multiplier_result[127:64];
+        end else if (result_entry.inst.mulw) begin
+            result = {{32{multiplier_result[31]}}, multiplier_result[31:0]};
         end
     end
 endmodule

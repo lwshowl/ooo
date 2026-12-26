@@ -54,7 +54,7 @@ void execute_once(uint64_t count) {
         CommitEvent event = core_run_once();  // next pc
         apply_commit(event);
         sim_disassmble(event.pc);
-        core_pass_registers(march_cpu.gpr, march_cpu.phr);
+        // core_pass_registers(march_cpu.gpr, march_cpu.phr);
         if (!difftest_step(cpu.pc, event.next_pc)) {
             break;
         }

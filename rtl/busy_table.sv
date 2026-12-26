@@ -37,7 +37,6 @@ module busy_table (
                 busy_bitmap[rename_uop.new_pdst] <= 1;
             end
             if (complete_valid && complete_uop.has_pdst) begin
-
                 busy_bitmap[complete_uop.new_pdst] <= 0;
             end
         end

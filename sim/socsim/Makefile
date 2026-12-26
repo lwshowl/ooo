@@ -5,7 +5,7 @@ SRC = ./src
 ARCHIVE := ar
 
 IMAGE = ./sim/cpu_test/build/basic_test.bin
-DIFF_TEST_SO = ./sim/difftest/spike-diff/build/my-spike-so
+DIFF_TEST_SO = ./sim/difftest/spike-diff/my-spike-so
 
 SOC_OBJS += $(BUILD)/socsim.o
 SOC_OBJS += $(BUILD)/difftest.o

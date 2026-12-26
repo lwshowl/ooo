@@ -1,3 +1,6 @@
 .vscode/
 build/
 obj_dir/
+*.o
+*.obj
+*.d

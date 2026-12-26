@@ -59,6 +59,7 @@ module top (
     renamed_uop_t multiplier_res_uop;
 
     logic integer_alu_valid;
+    logic multiplier_commit_ready;
 
     assign imem_addr = pc_val;
     assign commit_pc = rob_retire_entry.pc;
@@ -68,6 +69,9 @@ module top (
     assign commit_rd = rob_retire_entry.rd;
     assign commit_valid = rob_retire_valid;
     assign commit_data = rob_retire_entry.rob_data;
+
+    assign multiplier_commit_ready = 1;
+
 
     /* verilator lint_off SYNCASYNCNET */
     assert property (
@@ -82,7 +86,7 @@ module top (
             assert property (
                 @(posedge clk) disable iff (!reset_n)
                 $fell(busy_table_inst.busy_bitmap[i]) |->
-                    $past(prf_inst.wb_en && prf_inst.wb_pdst == i[5:0])
+                    $past(prf_inst.wb_en) && $past(prf_inst.wb_pdst) == i[5:0]
             );
         end
     endgenerate
@@ -143,8 +147,8 @@ module top (
         .rename_valid(rename_rdy),
         .rename_uop(renamed_uops),
 
-        .complete_valid(rs_issue_uops.valid),
-        .complete_uop(rs_issue_uops),
+        .complete_valid(integer_alu_valid || multiplier_res_valid),
+        .complete_uop(multiplier_res_valid ? multiplier_res_uop : rs_issue_uops),
 
         .prs1(renamed_uops.prs1),
         .prs1_ready(rs_prs1_ready),
@@ -164,9 +168,11 @@ module top (
         .prs1_ready(rs_prs1_ready),
         .prs2_ready(rs_prs2_ready),
         // alu input
-        .alu_ready(!multiplier_res_valid),
-        .wakeup_valid(rs_issue_uops.valid && rs_issue_uops.has_pdst),
-        .wakeup_pdst(rs_issue_uops.new_pdst),
+        .alu_ready(1'b1),
+        .multiplier_ready(multiplier_ready),
+        .mutiplier_committing(multiplier_res_valid),
+        .wakeup_valid(integer_alu_valid || multiplier_res_valid),
+        .wakeup_pdst(multiplier_res_valid ? multiplier_res_uop.new_pdst : rs_issue_uops.new_pdst),
         // rs readiness
         .rs_ready(rs_ready),
         .issue_valid(rs_issue_valid),
@@ -177,11 +183,11 @@ module top (
         .clk(clk),
         .reset_n(reset_n),
 
-        .prs_valid(rs_issue_uops.valid && rs_issue_uops.uop.inst_type == MUL),
+        .data_valid(rs_issue_uops.valid && rs_issue_uops.uop.inst_type == MUL),
         .prs1(prs1_data),
         .prs2(prs2_data),
-        .rv64_inst(rs_issue_uops.inst),
         .rs_entry(rs_issue_uops),
+        .commit_ready(multiplier_commit_ready),
 
         .ready(multiplier_ready),
         .result_valid(multiplier_res_valid),
@@ -190,7 +196,7 @@ module top (
     );
 
     alu alu_inst (
-        .uop(rs_issue_uops.uop),
+        .rs_uop(rs_issue_uops),
         .rs1(prs1_data),
         .rs2(prs2_data),
         .inst_type(rs_issue_uops.uop.inst_type),
@@ -210,9 +216,9 @@ module top (
         .rs1_data(prs1_data),
         .rs2_data(prs2_data),
         // Writeback port
-        .wb_en(rs_issue_uops.valid && rs_issue_uops.has_pdst),
-        .wb_pdst(rs_issue_uops.new_pdst),
-        .wb_data(alu_res)
+        .wb_en(integer_alu_valid || multiplier_res_valid),
+        .wb_pdst(multiplier_res_valid ? multiplier_res_uop.new_pdst : rs_issue_uops.new_pdst),
+        .wb_data(multiplier_res_valid ? multiplier_result : alu_res)
     );
 
     rob rob_inst(
@@ -228,8 +234,8 @@ module top (
         .complete_idx(multiplier_res_valid ? multiplier_res_uop.rob_idx : rs_issue_uops.rob_idx),
         .complete_data(multiplier_res_valid ? multiplier_result : alu_res),
         // Retirement
-        .commit_valid(rob_retire_valid),
-        .commit_entry(rob_retire_entry)
+        .retire_valid(rob_retire_valid),
+        .retire_entry(rob_retire_entry)
     );
 
     `ifndef SYNTHESIS

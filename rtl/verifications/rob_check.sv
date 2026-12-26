@@ -1,6 +1,7 @@
 import march_wrap::rob_entry_t;
 
 module rob_check (
+    /* verilator lint_off UNUSEDSIGNAL */
     input logic clk,
     input logic reset_n,
 
@@ -15,7 +16,7 @@ module rob_check (
     input logic       complete_valid,
     input logic [3:0] complete_idx,
     
-    input logic commit_valid,
+    input logic retire_valid,
     input rob_entry_t entries [0:15]
 );
     assert property (
@@ -25,12 +26,12 @@ module rob_check (
 
     assert property (
         @(posedge clk) disable iff (!reset_n)
-            commit_valid |=> (head == $past(head) + 4'd1) && !entries[$past(head)].valid
+            retire_valid |=> (head == $past(head) + 4'd1) && !entries[$past(head)].valid
     );
 
     assert property (
         @(posedge clk) disable iff (!reset_n)
-            !commit_valid |=> $stable(head)
+            !retire_valid |=> $stable(head)
     );
 
     assert property (

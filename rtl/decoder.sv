@@ -31,7 +31,6 @@ module decoder (
         rd = inst[11:7];
         func3 = inst[14:12];
         func7 = inst[31:25];
-
         // opcode 7'b0000011
         rv64_inst.lb = opcode == 7'b0000011 && func3 == 3'b000;
         rv64_inst.lh = opcode == 7'b0000011 && func3 == 3'b001;
@@ -41,7 +40,6 @@ module decoder (
         rv64_inst.lbu = opcode == 7'b0000011 && func3 == 3'b100;
         rv64_inst.lhu = opcode == 7'b0000011 && func3 == 3'b101;
         rv64_inst.lwu = opcode == 7'b0000011 && func3 == 3'b110;
-
         // opcode 7'b0010011
         rv64_inst.addi = opcode == 7'b0010011 && func3 == 3'b000;
         rv64_inst.slli = opcode == 7'b0010011 && func3 == 3'b001 && func7[6:1] == 6'b000000;
@@ -83,7 +81,6 @@ module decoder (
         rv64_inst.jalr = opcode == 7'b1100111 && func3 == 3'b000;
         // opcode 7'b1101111
         rv64_inst.jal = opcode == 7'b1101111;
-
         // opcode 0011011
         rv64_inst.addiw = opcode == 7'b0011011 && func3 == 3'b000;
         rv64_inst.slliw = opcode == 7'b0011011 && func3 == 3'b001 && func7 == 7'b0000000;
@@ -95,7 +92,6 @@ module decoder (
         rv64_inst.sllw = opcode == 7'b0111011 && func3 == 3'b001 && func7 == 7'b0000000;
         rv64_inst.srlw = opcode == 7'b0111011 && func3 == 3'b101 && func7 == 7'b0000000;
         rv64_inst.sraw = opcode == 7'b0111011 && func3 == 3'b101 && func7 == 7'b0100000;
-
         // rv32m
         rv64_inst.mul = opcode == 7'b0110011 && func7 == 7'b0000001 && func3 == 3'b000;
         rv64_inst.mulh = opcode == 7'b0110011 && func7 == 7'b0000001 && func3 == 3'b001;
@@ -105,7 +101,6 @@ module decoder (
         rv64_inst.divu = opcode == 7'b0110011 && func7 == 7'b0000001 && func3 == 3'b101;
         rv64_inst.rem = opcode == 7'b0110011 && func7 == 7'b0000001 && func3 == 3'b110;
         rv64_inst.remu = opcode == 7'b0110011 && func7 == 7'b0000001 && func3 == 3'b111;
-
         // rv64m
         rv64_inst.mulw = opcode == 7'b0111011 && func7 == 7'b0000001 && func3 == 3'b000;
         rv64_inst.divw = opcode == 7'b0111011 && func7 == 7'b0000001 && func3 == 3'b100;
@@ -119,7 +114,7 @@ module decoder (
         uop.rs2 = rs2;
         uop.rd = rd;
         uop.inst_type = INT;
-        uop.inst_type = (rv64_inst.mul || rv64_inst.mulh || rv64_inst.mulhsu || rv64_inst.mulhu) ? 
+        uop.inst_type = (rv64_inst.mul || rv64_inst.mulh || rv64_inst.mulhsu || rv64_inst.mulhu || rv64_inst.mulw) ? 
                             MUL : uop.inst_type;
 
         // for i types

@@ -18,8 +18,8 @@ module rob (
     input logic [63:0] complete_data,
 
     // Retirement
-    output logic       commit_valid,
-    output rob_entry_t commit_entry
+    output logic       retire_valid,
+    output rob_entry_t retire_entry
 );
 
     rob_entry_t entries [0:15];
@@ -36,11 +36,10 @@ module rob (
         end
     endgenerate
 
-
     assign alloc_ready = count < 16;
     assign alloc_idx = tail;
-    assign commit_valid = entries[head].valid && entries[head].completed;
-    assign commit_entry = entries[head];
+    assign retire_valid = entries[head].valid && entries[head].completed;
+    assign retire_entry = entries[head];
 
     always_ff @(posedge clk, negedge reset_n) begin
         if (!reset_n) begin
@@ -52,8 +51,8 @@ module rob (
                 entries[i].completed <= 0;
             end
         end else begin
-            count <= count + {4'd0, (alloc_valid && alloc_ready)} - {4'd0, commit_valid};
-            if (commit_valid) begin
+            count <= count + {4'd0, (alloc_valid && alloc_ready)} - {4'd0, retire_valid};
+            if (retire_valid) begin
                 `ifdef DEBUG
                     $display("[cycle:%0d][rob] retire entry:%d at pc:%x, has_pdst:%d target:%d, new_pdst:%d, old_pdst:%d, data:%x", 
                     $root.top.cycle, head, entries[head].pc, entries[head].has_pdst, entries[head].rd, 
@@ -68,7 +67,6 @@ module rob (
                                     $root.top.cycle, tail, alloc_uop.pc, alloc_uop.has_pdst, alloc_uop.uop.rd, 
                                     alloc_uop.new_pdst, alloc_uop.old_pdst);
                 `endif
-
                 entries[tail].valid <= 1'b1;
                 entries[tail].completed <= 1'b0;
                 entries[tail].pc <= alloc_uop.pc;

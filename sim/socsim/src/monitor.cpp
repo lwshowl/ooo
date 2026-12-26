@@ -37,7 +37,7 @@ void isa_reg_display() {
     printf("%s: 0x%lx\n", "pc", cpu.pc);
     // display the coresponding registers
     for (int i = 0; i < 32; i++) {
-        printf("%s: 0x%lx ", regs[i], march_cpu.phr[get_rat_entry(i)]);
+        printf("%s: 0x%lx ", regs[i], cpu.gpr[i]);
         if (i == 7 || i == 15 || i == 23 || i == 31) {
             printf("\n");
         }

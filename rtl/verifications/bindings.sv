@@ -13,7 +13,7 @@ bind rob rob_check rob_check_inst (
     .complete_valid (complete_valid),
     .complete_idx   (complete_idx),
 
-    .commit_valid   (commit_valid),
+    .retire_valid   (retire_valid),
     .entries        (entries)
 );
 

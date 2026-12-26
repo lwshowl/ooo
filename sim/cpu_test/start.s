@@ -10,6 +10,7 @@ _start:
    # la sp,_stack_pointer
    # jal main
    # j _exit
+## test 1
     addi x8,  x0,  6
     addi x9,  x0,  7
 
@@ -24,6 +25,19 @@ _start:
 
     mul  x7,  x3,  x4
     add  x10, x7,  x6
+
+## test 2
+    addi x1, x0, -1
+    addi x2, x0, -1
+
+    mulh   x3, x1, x2
+    mulhu  x4, x1, x2
+    mulhsu x5, x1, x2
+    mul    x6, x1, x2
+    mulw   x7, x1, x2
+
+    add    x8, x3, x4
+    add    x9, x5, x6
 
     nop
     nop

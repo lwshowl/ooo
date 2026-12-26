@@ -1,5 +1,8 @@
 import march_wrap::renamed_uop_t;
 import march_wrap::rs_entry_t;
+import march_wrap::inst_type_t;
+import march_wrap::INT;
+import march_wrap::MUL;
 
 module reservation_station (
     input clk,
@@ -16,6 +19,8 @@ module reservation_station (
     
     // alu input
     input logic alu_ready,
+    input logic multiplier_ready,
+    input logic mutiplier_committing,
     input logic wakeup_valid,
     input logic [5:0] wakeup_pdst,
 
@@ -42,13 +47,15 @@ module reservation_station (
         if (!reset_n) begin
            for (int i = 0; i < 8; i++) begin
                 rs_entries[i].valid <= 0;
+                rs_entries[i].rs1_ready <= 0;
+                rs_entries[i].rs2_ready <= 0;
            end
         end else begin
             if (rename_valid && rs_ready) begin
                 `ifdef DEBUG
-                    $display("[cycle:%0d][rs] dispatch entry:%d at pc:%x has_pdst:%d target:%d, new_pdst:%d, old_pdst:%d",
+                    $display("[cycle:%0d][rs] dispatch entry:%d at pc:%x has_pdst:%d target:%d, new_pdst:%d, old_pdst:%d, prs1:%d, prs2:%d, prs1_rdy:%d, prs2_rdy:%d",
                                 $root.top.cycle, next_entry, renamed_uop.pc, renamed_uop.has_pdst, renamed_uop.uop.rd, 
-                                renamed_uop.new_pdst, renamed_uop.old_pdst);
+                                renamed_uop.new_pdst, renamed_uop.old_pdst, renamed_uop.prs1, renamed_uop.prs2, prs1_ready, prs2_ready);
                 `endif                    
                 rs_entries[next_entry].valid <= 1;
                 rs_entries[next_entry].renamed_uop <= renamed_uop;
@@ -57,7 +64,7 @@ module reservation_station (
                 rs_entries[next_entry].renamed_uop.rob_idx <= dispatch_rob_idx;
             end
 
-            if (alu_ready && issue_valid) begin
+            if (issue_valid) begin
                 `ifdef DEBUG
                     $display("[cycle:%0d][rs] issue entry:%d at pc:%x has_pdst:%d target:%d, new_pdst:%d, old_pdst:%d",
                     $root.top.cycle, issue_entry, rs_entries[issue_entry].renamed_uop.pc, 
@@ -66,15 +73,27 @@ module reservation_station (
                     rs_entries[issue_entry].renamed_uop.new_pdst, 
                     rs_entries[issue_entry].renamed_uop.old_pdst);
                 `endif
-                
-                rs_entries[issue_entry].valid <= 0;
+                if (!mutiplier_committing && alu_ready && rs_entries[issue_entry].renamed_uop.uop.inst_type == INT) begin
+                    rs_entries[issue_entry].valid <= 0;
+                end else if (multiplier_ready && rs_entries[issue_entry].renamed_uop.uop.inst_type == MUL) begin 
+                    rs_entries[issue_entry].valid <= 0;
+                end else begin
+                    `ifdef DEBUG
+                    $display("[cycle:%0d][rs] delay issue entry %d at pc %x:",
+                        $root.top.cycle, issue_entry, rs_entries[issue_entry].renamed_uop.pc);
+                    `endif
+                end
             end
 
             for (int i = 0; i < 8; i++) begin
                 if (wakeup_valid && !rs_entries[i].rs1_ready && rs_entries[i].valid) begin
+                    // $display("[cycle:%0d][rs] wakeup prs1 entry %d at pc %x wakeup_pdst:%d",
+                    //     $root.top.cycle, issue_entry, rs_entries[issue_entry].renamed_uop.pc, wakeup_pdst);
                     rs_entries[i].rs1_ready <= rs_entries[i].renamed_uop.prs1 == wakeup_pdst;
                 end
                 if (wakeup_valid && !rs_entries[i].rs2_ready && rs_entries[i].valid) begin
+                    // $display("[cycle:%0d][rs] wakeup prs2 entry %d at pc %x wakeup_pdst:%d",
+                    //     $root.top.cycle, issue_entry, rs_entries[issue_entry].renamed_uop.pc, wakeup_pdst);
                     rs_entries[i].rs2_ready <= rs_entries[i].renamed_uop.prs2 == wakeup_pdst;
                 end
             end

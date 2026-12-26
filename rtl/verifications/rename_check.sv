@@ -3,6 +3,7 @@ import march_wrap::renamed_uop_t;
 
 
 module rename_check(
+    /* verilator lint_off UNUSEDSIGNAL */
     input logic clk,
     input logic reset_n,
 

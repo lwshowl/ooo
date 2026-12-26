@@ -1,4 +1,5 @@
 module rs_check(
+    /* verilator lint_off UNUSEDSIGNAL */
     input clk,
     input reset_n,
 
