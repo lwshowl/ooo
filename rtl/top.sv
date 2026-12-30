@@ -35,6 +35,8 @@ module top (
     renamed_uop_t renamed_uops;
     renamed_uop_t exe_renamed_uops;
 
+    logic alu_ready;
+    logic alu_wb_ready;
     logic [63:0] alu_res;
     logic [63:0] prs1_data;
     logic [63:0] prs2_data;
@@ -58,6 +60,20 @@ module top (
     logic [63:0] multiplier_result;
     renamed_uop_t multiplier_res_uop;
 
+    logic divider_res_valid;
+    logic divider_ready;
+    logic divider_write_ready;
+    logic [63:0] divider_quotient;
+    logic [63:0] divider_remainder;
+    logic [63:0] divider_prs1;
+    logic [63:0] divider_prs2;
+
+    renamed_uop_t divider_res_uop;
+
+    renamed_uop_t wb_arbiter_uop;
+    logic [63:0] wb_arbiter_res;
+    logic wb_arbiter_valid;
+
     logic integer_alu_valid;
     logic multiplier_commit_ready;
 
@@ -69,6 +85,14 @@ module top (
     assign commit_rd = rob_retire_entry.rd;
     assign commit_valid = rob_retire_valid;
     assign commit_data = rob_retire_entry.rob_data;
+
+    assign divider_prs1 = rs_issue_uops.inst.divw || rs_issue_uops.inst.remw ? {{32{prs1_data[31]}}, prs1_data[31:0]} :
+                            rs_issue_uops.inst.divuw || rs_issue_uops.inst.remuw ? {32'd0, prs1_data[31:0]} :
+                            prs1_data;
+    
+    assign divider_prs2 = rs_issue_uops.inst.divw || rs_issue_uops.inst. remw ? {{32{prs2_data[31]}}, prs2_data[31:0]} :
+                            rs_issue_uops.inst.divuw || rs_issue_uops.inst.remuw ? {32'd0, prs2_data[31:0]} :
+                            prs2_data;
 
     assign multiplier_commit_ready = 1;
 
@@ -131,7 +155,7 @@ module top (
         .decode_inst_raw(if_id_inst),
         .decode_inst(id_inst),
         .decode_uop(decode_uop),
-        .rob_ready(rob_alloc_rdy),
+        .rob_ready(rob_alloc_rdy && rs_ready),
         // Renamed output
         .rename_out(renamed_uops),
         .rename_ready(rename_rdy),
@@ -147,8 +171,8 @@ module top (
         .rename_valid(rename_rdy),
         .rename_uop(renamed_uops),
 
-        .complete_valid(integer_alu_valid || multiplier_res_valid),
-        .complete_uop(multiplier_res_valid ? multiplier_res_uop : rs_issue_uops),
+        .complete_valid(wb_arbiter_valid),
+        .complete_uop(wb_arbiter_uop),
 
         .prs1(renamed_uops.prs1),
         .prs1_ready(rs_prs1_ready),
@@ -167,12 +191,13 @@ module top (
         // busy table input
         .prs1_ready(rs_prs1_ready),
         .prs2_ready(rs_prs2_ready),
-        // alu input
-        .alu_ready(1'b1),
+        // input
+        .alu_ready(alu_ready),
         .multiplier_ready(multiplier_ready),
+        .divider_ready(divider_ready),
         .mutiplier_committing(multiplier_res_valid),
-        .wakeup_valid(integer_alu_valid || multiplier_res_valid),
-        .wakeup_pdst(multiplier_res_valid ? multiplier_res_uop.new_pdst : rs_issue_uops.new_pdst),
+        .wakeup_valid(wb_arbiter_valid && wb_arbiter_uop.has_pdst),
+        .wakeup_pdst(wb_arbiter_uop.new_pdst),
         // rs readiness
         .rs_ready(rs_ready),
         .issue_valid(rs_issue_valid),
@@ -183,7 +208,7 @@ module top (
         .clk(clk),
         .reset_n(reset_n),
 
-        .data_valid(rs_issue_uops.valid && rs_issue_uops.uop.inst_type == MUL),
+        .data_valid(rs_issue_valid && rs_issue_uops.uop.inst_type == MUL),
         .prs1(prs1_data),
         .prs2(prs2_data),
         .rs_entry(rs_issue_uops),
@@ -195,8 +220,26 @@ module top (
         .result(multiplier_result)
     );
 
+    divider divider_inst(
+        .clk(clk),
+        .reset_n(reset_n),
+        .input_valid(rs_issue_valid && rs_issue_uops.uop.inst_type == DIV),
+        .divident(divider_prs1),
+        .divisor(divider_prs2),
+        .uop(rs_issue_uops),
+        .ready(divider_ready),
+        .write_ready(divider_write_ready),
+        .valid(divider_res_valid),
+        .uop_res(divider_res_uop),
+        .quotient(divider_quotient),
+        .remainder(divider_remainder)
+    );
+
     alu alu_inst (
+        .clk(clk),
         .rs_uop(rs_issue_uops),
+        .alu_ready(alu_ready),
+        .issue_valid(rs_issue_valid),
         .rs1(prs1_data),
         .rs2(prs2_data),
         .inst_type(rs_issue_uops.uop.inst_type),
@@ -204,6 +247,28 @@ module top (
         .rv64_inst(rs_issue_uops.inst),
         .result(alu_res),
         .result_valid(integer_alu_valid)
+    );
+
+    writeback_arbiter waribter_inst (
+        .alu_valid(integer_alu_valid),
+        .alu_uop(rs_issue_uops),
+        .alu_res(alu_res),
+
+        .multiplier_valid(multiplier_res_valid),
+        .multiplier_uop(multiplier_res_uop),
+        .multiplier_res(multiplier_result),
+
+        .divider_valid(divider_res_valid),
+        .divider_uop(divider_res_uop),
+        .divider_quotient(divider_quotient),
+        .divider_remainder(divider_remainder),
+
+        .divider_wb_valid(divider_write_ready),
+        .alu_wb_valid(alu_wb_ready),
+
+        .uop(wb_arbiter_uop),
+        .valid(wb_arbiter_valid),
+        .result(wb_arbiter_res)
     );
 
     physical_regfile prf_inst (
@@ -216,9 +281,9 @@ module top (
         .rs1_data(prs1_data),
         .rs2_data(prs2_data),
         // Writeback port
-        .wb_en(integer_alu_valid || multiplier_res_valid),
-        .wb_pdst(multiplier_res_valid ? multiplier_res_uop.new_pdst : rs_issue_uops.new_pdst),
-        .wb_data(multiplier_res_valid ? multiplier_result : alu_res)
+        .wb_en(wb_arbiter_valid),
+        .wb_pdst(wb_arbiter_uop.new_pdst),
+        .wb_data(wb_arbiter_res)
     );
 
     rob rob_inst(
@@ -229,10 +294,11 @@ module top (
         .alloc_uop(renamed_uops),
         .alloc_ready(rob_alloc_rdy),
         .alloc_idx(rob_alloc_idx),
+        .rs_ready(rs_ready),
         // Execution completion
-        .complete_valid((integer_alu_valid && rs_issue_uops.valid) || (multiplier_res_valid && multiplier_res_uop.valid)),
-        .complete_idx(multiplier_res_valid ? multiplier_res_uop.rob_idx : rs_issue_uops.rob_idx),
-        .complete_data(multiplier_res_valid ? multiplier_result : alu_res),
+        .complete_valid(wb_arbiter_valid),
+        .complete_idx(wb_arbiter_uop.rob_idx),
+        .complete_data(wb_arbiter_res),
         // Retirement
         .retire_valid(rob_retire_valid),
         .retire_entry(rob_retire_entry)

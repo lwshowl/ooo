@@ -2,6 +2,7 @@ import march_wrap::uOps;
 import march_wrap::inst_type_t;
 import march_wrap::MUL;
 import march_wrap::INT;
+import march_wrap::DIV;
 import riscv64::rv64_instr;
 
 
@@ -114,8 +115,10 @@ module decoder (
         uop.rs2 = rs2;
         uop.rd = rd;
         uop.inst_type = INT;
-        uop.inst_type = (rv64_inst.mul || rv64_inst.mulh || rv64_inst.mulhsu || rv64_inst.mulhu || rv64_inst.mulw) ? 
-                            MUL : uop.inst_type;
+        uop.inst_type = (rv64_inst.mul || rv64_inst.mulh || rv64_inst.mulhsu || rv64_inst.mulhu || rv64_inst.mulw) ? MUL : 
+            (rv64_inst.div || rv64_inst.divu || rv64_inst.rem || rv64_inst.remu || rv64_inst.divw || rv64_inst.divuw ||
+                                                                                rv64_inst.remw || rv64_inst.remuw) ? DIV : 
+            uop.inst_type;
 
         // for i types
         if (opcode == 7'b0000011 || opcode == 7'b0010011 || opcode == 7'b0011011 || opcode == 7'b1100111) begin

@@ -5,6 +5,7 @@ package march_wrap;
     typedef enum logic [2:0] {
         INT,
         MUL,
+        DIV,
         FLOAT,
         BRANCH,
         CSR

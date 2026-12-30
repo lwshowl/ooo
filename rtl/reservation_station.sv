@@ -17,9 +17,10 @@ module reservation_station (
     input logic prs1_ready,
     input logic prs2_ready,
     
-    // alu input
+    // input
     input logic alu_ready,
     input logic multiplier_ready,
+    input logic divider_ready,
     input logic mutiplier_committing,
     input logic wakeup_valid,
     input logic [5:0] wakeup_pdst,
@@ -73,27 +74,26 @@ module reservation_station (
                     rs_entries[issue_entry].renamed_uop.new_pdst, 
                     rs_entries[issue_entry].renamed_uop.old_pdst);
                 `endif
-                if (!mutiplier_committing && alu_ready && rs_entries[issue_entry].renamed_uop.uop.inst_type == INT) begin
-                    rs_entries[issue_entry].valid <= 0;
-                end else if (multiplier_ready && rs_entries[issue_entry].renamed_uop.uop.inst_type == MUL) begin 
-                    rs_entries[issue_entry].valid <= 0;
-                end else begin
-                    `ifdef DEBUG
-                    $display("[cycle:%0d][rs] delay issue entry %d at pc %x:",
-                        $root.top.cycle, issue_entry, rs_entries[issue_entry].renamed_uop.pc);
-                    `endif
-                end
+                rs_entries[issue_entry].valid <= 0;
             end
 
             for (int i = 0; i < 8; i++) begin
                 if (wakeup_valid && !rs_entries[i].rs1_ready && rs_entries[i].valid) begin
-                    // $display("[cycle:%0d][rs] wakeup prs1 entry %d at pc %x wakeup_pdst:%d",
-                    //     $root.top.cycle, issue_entry, rs_entries[issue_entry].renamed_uop.pc, wakeup_pdst);
+                    `ifdef DEBUG
+                        if (rs_entries[i].renamed_uop.prs1 == wakeup_pdst) begin
+                            $display("[cycle:%0d][rs] wakeup prs1 entry %0d at pc %x wakeup_pdst:%d, prs2_ready:%d, next_issue:%d",
+                                $root.top.cycle, i, rs_entries[i].renamed_uop.pc, wakeup_pdst, rs_entries[i].rs2_ready, issue_entry);
+                        end
+                    `endif
                     rs_entries[i].rs1_ready <= rs_entries[i].renamed_uop.prs1 == wakeup_pdst;
                 end
                 if (wakeup_valid && !rs_entries[i].rs2_ready && rs_entries[i].valid) begin
-                    // $display("[cycle:%0d][rs] wakeup prs2 entry %d at pc %x wakeup_pdst:%d",
-                    //     $root.top.cycle, issue_entry, rs_entries[issue_entry].renamed_uop.pc, wakeup_pdst);
+                    `ifdef DEBUG
+                        if (rs_entries[i].renamed_uop.prs1 == wakeup_pdst) begin
+                            $display("[cycle:%0d][rs] wakeup prs2 entry %0d at pc %x wakeup_pdst:%d, prs1_ready:%d, next_issue:%d",
+                                $root.top.cycle, i, rs_entries[i].renamed_uop.pc, wakeup_pdst, rs_entries[i].rs1_ready, issue_entry);
+                        end
+                    `endif
                     rs_entries[i].rs2_ready <= rs_entries[i].renamed_uop.prs2 == wakeup_pdst;
                 end
             end
@@ -115,8 +115,19 @@ module reservation_station (
 
         for (int i = 7; i >= 0; i--) begin
             if (entries_ready[i]) begin
-                issue_entry = i[2:0];
-                issue_valid = 1;
+                if (rs_entries[i].renamed_uop.uop.inst_type == MUL && multiplier_ready) begin
+                    issue_entry = i[2:0];
+                    issue_valid = 1;
+                    // $display("[cycle:%0d][rs] can issue entry %d at pc:%x",$root.top.cycle, i, rs_entries[i].renamed_uop.pc);
+                end else if (rs_entries[i].renamed_uop.uop.inst_type == DIV && divider_ready) begin
+                    issue_entry = i[2:0];
+                    issue_valid = 1;
+                    // $display("[cycle:%0d][rs] can issue entry %0d at pc:%x",$root.top.cycle, i, rs_entries[i].renamed_uop.pc);
+                end else if (rs_entries[i].renamed_uop.uop.inst_type == INT && !mutiplier_committing && alu_ready) begin
+                    issue_entry = i[2:0];
+                    issue_valid = 1;
+                    // $display("[cycle:%0d][rs] can issue entry %0d at pc:%x",$root.top.cycle, i, rs_entries[i].renamed_uop.pc);
+                end
             end
         end
     end

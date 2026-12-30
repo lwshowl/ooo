@@ -6,12 +6,15 @@
     
     module alu (
         /* verilator lint_off UNUSEDSIGNAL */
+        input clk,
         input renamed_uop_t rs_uop,
         input logic [63:0] rs1,
         input logic [63:0] rs2,
+        input logic issue_valid,
         input logic [63:0] pc,
         input rv64_instr rv64_inst,
         input inst_type_t inst_type,
+        output logic alu_ready,
         output logic [63:0] result,
         output logic result_valid
     );
@@ -22,13 +25,23 @@
         uOps uop;
 
         assign uop = rs_uop.uop;
+        assign alu_ready = 1;
+
+        `ifdef DEBUG
+            always_ff @(posedge clk) begin
+                if (issue_valid && result_valid && rs_uop.inst_raw != 0) begin
+                    $display("[cycle:%0d][alu] finish at pc:%x, rs1:%0x, rs2:%0x, imm:%0d, result:%0x",
+                        $root.top.cycle, rs_uop.pc, rs1, rs2, uop.imm, result);
+                end
+            end
+        `endif
 
         always_comb begin
             result = 64'd0;
             res_tmp = 64'd0;
             res_tmp_32 = 32'd0;
             res_tmp_128 = 128'd0;
-            result_valid = inst_type != MUL && rs_uop.valid;
+            result_valid = inst_type != MUL && inst_type != DIV && rs_uop.valid && issue_valid;
 
             if (rv64_inst.lb || rv64_inst.lh || rv64_inst.lw ||
                 rv64_inst.lbu || rv64_inst.lhu || rv64_inst.lwu ||  rv64_inst.ld) begin
@@ -133,40 +146,6 @@
                 result = rs1 + uop.imm; // return target PC for jumps
             end else if (rv64_inst.jal) begin
                 result = pc + uop.imm;
-            end else if (rv64_inst.mul) begin
-                result = $signed(rs1) * $signed(rs2);
-            end else if (rv64_inst.mulh) begin
-                res_tmp_128 = $signed(rs1) * $signed(rs2);
-                result = res_tmp_128[127:64];
-            end else if (rv64_inst.mulhsu) begin
-                res_tmp_128 = $signed(rs1) * $unsigned(rs2);
-                result = res_tmp_128[127:64];
-            end else if(rv64_inst.mulhu) begin
-                res_tmp_128 = $unsigned(rs1) * $unsigned(rs2);
-                result = res_tmp_128[127:64];
-            end else if(rv64_inst.div ) begin 
-                result = $signed(rs1) / $signed(rs2);
-            end else if(rv64_inst.divu) begin  
-                result = $unsigned(rs1) / $unsigned(rs2);
-            end else if(rv64_inst.rem ) begin 
-                result = $signed(rs1) % $signed(rs2);
-            end else if(rv64_inst.remu) begin  
-                result = $unsigned(rs1) % $unsigned(rs2);
-            end else if (rv64_inst.mulw) begin
-                res_tmp_32 = $signed(rs1[31:0]) * $signed(rs2[31:0]);
-                result = {{32{res_tmp_32[31]}}, res_tmp_32[31:0]};
-            end else if (rv64_inst.divw) begin
-                res_tmp_32 = $signed(rs1[31:0]) / $signed(rs2[31:0]);
-                result = {{32{res_tmp_32[31]}}, res_tmp_32[31:0]};
-            end else if (rv64_inst.remw) begin
-                res_tmp_32 = $signed(rs1[31:0]) % $signed(rs2[31:0]);
-                result = {{32{res_tmp_32[31]}}, res_tmp_32[31:0]};
-            end else if (rv64_inst.divuw) begin
-                res_tmp_32 = $unsigned(rs1[31:0]) / $unsigned(rs2[31:0]);
-                result = {{32{res_tmp_32[31]}}, res_tmp_32[31:0]};
-            end else if (rv64_inst.remuw) begin
-                res_tmp_32 = $unsigned(rs1[31:0]) % $unsigned(rs2[31:0]);
-                result = {{32{res_tmp_32[31]}}, res_tmp_32[31:0]};
             end
         end
     endmodule

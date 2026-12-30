@@ -8,7 +8,9 @@ module rob (
     // Allocation
     /* verilator lint_off UNUSEDSIGNAL */
     input  logic         alloc_valid,
+    input logic          rs_ready,
     input  renamed_uop_t alloc_uop,
+
     output logic         alloc_ready,
     output logic [3:0]   alloc_idx,
 
@@ -61,7 +63,7 @@ module rob (
                 entries[head].valid <= 0;
                 head <= head + 1;
             end
-            if (alloc_valid && alloc_ready) begin
+            if (alloc_valid && alloc_ready && rs_ready) begin
                 `ifdef DEBUG
                     $display("[cycle:%0d][rob] alloc entry:%d at pc:%x, has_pdst:%d target:%d, new_pdst:%d, old_pdst:%d", 
                                     $root.top.cycle, tail, alloc_uop.pc, alloc_uop.has_pdst, alloc_uop.uop.rd, 

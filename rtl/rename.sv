@@ -42,9 +42,9 @@ module rename (
     assign rename_out.uop = decode_uop;
     assign rename_out.prs1 = prs1;
     assign rename_out.prs2 = prs2;
-    assign rename_out.new_pdst = new_pdst;
+    assign rename_out.new_pdst = need_pdst ? new_pdst : 0;
     assign rename_out.old_pdst = old_pdst;
-    assign rename_out.has_pdst = rename_en;
+    assign rename_out.has_pdst = rename_en && decode_uop.rd != 0;
 
     assign need_pdst = decode_uop.wreg && decode_uop.rd != 0;
     assign rename_ready = rob_ready && (!need_pdst || alloc_valid);

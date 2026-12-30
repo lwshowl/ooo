@@ -13,17 +13,21 @@ module tb_divider;
     logic input_valid;
     logic valid;
     logic ready;
+    logic write_ready;
 
     divider divier_inst(
         .clk(clk),
         .reset_n(reset_n),
         .input_valid(input_valid),
         .divident(divident),
+        .divident_signed(1'b0),
         .divisor(divisor),
+        .divisor_signed(1'b1),
         .valid(valid),
         .ready(ready),
         .quotient(quotient),
-        .remainder(remainder)
+        .remainder(remainder),
+        .write_ready(write_ready)
     );
 
     // 生成测试激励
@@ -37,14 +41,23 @@ module tb_divider;
     initial begin
         reset_n = 0;
         input_valid = 0;
+        write_ready = 0;
         #3;
         reset_n = 1;
         #2;
         input_valid = 1;
-        divident = 7;
+        divident = 234;
         divisor = 8;
-        #1
+        #2
         input_valid = 0;
+        #15
+        input_valid = 1;
+        divident = 107;
+        divisor = 8;
+        #2
+        input_valid = 0;
+        #50
+        write_ready = 1;
     end
 
     // 打印结果

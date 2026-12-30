@@ -3,8 +3,8 @@ module csa_tree #(
     parameter int N = 64,
     parameter int DEPTH = 0
 )(
-    input clk,
     /* verilator lint_off UNUSEDSIGNAL */
+    input clk,
     input reset_n,
     /* verilator lint_on UNUSEDSIGNAL */
 
