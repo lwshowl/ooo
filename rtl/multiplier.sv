@@ -10,8 +10,10 @@ module multiplier (
     input [63:0] prs1,
     input [63:0] prs2,
     input renamed_uop_t rs_entry,
-
-    input logic commit_ready,
+    input logic write_ready,
+    input flush_valid,
+    input [15:0] flush_bitmap,
+    
     output logic ready,
     output logic result_valid,
     output renamed_uop_t result_entry,
@@ -29,7 +31,7 @@ module multiplier (
     assign a_signed = rv64_inst.mul || rv64_inst.mulh || rv64_inst.mulhsu || rv64_inst.mulw;
     assign b_signed = rv64_inst.mul || rv64_inst.mulh || rv64_inst.mulw;
 
-    assign ready = (result_entry.valid && commit_ready) || !result_entry.valid;
+    assign ready = 1;
     assign result_entry = rs_uops[1];
     assign result_valid = rs_uops[1].valid;
 
@@ -40,17 +42,21 @@ module multiplier (
             end
         end else begin
             // rs_uops[2] <= rs_uops[1];
-            rs_uops[1] <= rs_uops[0];
-            `ifdef DEBUG
-            if (commit_ready && rs_uops[1].valid) begin
-                    $display("[cycle:%0d][multiplier] commit pc:%x", $root.top.cycle, rs_uops[1].pc); 
+            if (flush_valid && flush_bitmap[rs_uops[0].rob_idx]) begin
+                rs_uops[0].valid <= 0;
+            end else if (write_ready) begin
+                rs_uops[1] <= rs_uops[0];
             end
+            `ifdef DEBUG_MULTIPLIER
+                if (write_ready && rs_uops[1].valid) begin
+                    $display("[cycle:%0d][multiplier] commit pc:%x", $root.top.cycle, rs_uops[1].pc); 
+                end
             `endif
             if (result_valid) begin
                 // $display("multiplier result valid"); 
             end
             if (data_valid && rs_entry.valid) begin
-                `ifdef DEBUG
+                `ifdef DEBUG_MULTIPLIER
                     $display("[cycle:%0d][multiplier] alloc pc: %x", $root.top.cycle, rs_entry.pc); 
                 `endif
                 rs_uops[0] <= rs_entry;

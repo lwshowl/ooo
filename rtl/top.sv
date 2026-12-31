@@ -25,6 +25,7 @@ module top (
     logic commit_wen;
     logic commit_valid;
     logic [63:0] commit_pc;
+    logic [63:0] commit_next_pc;
     logic [31:0] commit_inst_raw;
     logic [4:0] commit_rd;
     logic [5:0] commit_pdst;
@@ -67,15 +68,24 @@ module top (
     logic [63:0] divider_remainder;
     logic [63:0] divider_prs1;
     logic [63:0] divider_prs2;
-
     renamed_uop_t divider_res_uop;
+
+    logic branch_valid;
+    logic branch_ready;
+    logic branch_taken;
+    logic [63:0] branch_data;
+    logic [63:0] branch_pc;
+
+    logic flush_valid;
+    logic [15:0] flush_bitmap;
 
     renamed_uop_t wb_arbiter_uop;
     logic [63:0] wb_arbiter_res;
     logic wb_arbiter_valid;
 
     logic integer_alu_valid;
-    logic multiplier_commit_ready;
+    logic multiplier_write_ready;
+    
 
     assign imem_addr = pc_val;
     assign commit_pc = rob_retire_entry.pc;
@@ -85,6 +95,7 @@ module top (
     assign commit_rd = rob_retire_entry.rd;
     assign commit_valid = rob_retire_valid;
     assign commit_data = rob_retire_entry.rob_data;
+    assign commit_next_pc = rob_retire_entry.next_pc;
 
     assign divider_prs1 = rs_issue_uops.inst.divw || rs_issue_uops.inst.remw ? {{32{prs1_data[31]}}, prs1_data[31:0]} :
                             rs_issue_uops.inst.divuw || rs_issue_uops.inst.remuw ? {32'd0, prs1_data[31:0]} :
@@ -94,8 +105,7 @@ module top (
                             rs_issue_uops.inst.divuw || rs_issue_uops.inst.remuw ? {32'd0, prs2_data[31:0]} :
                             prs2_data;
 
-    assign multiplier_commit_ready = 1;
-
+    assign flush_valid = branch_valid && branch_taken;
 
     /* verilator lint_off SYNCASYNCNET */
     assert property (
@@ -110,8 +120,11 @@ module top (
             assert property (
                 @(posedge clk) disable iff (!reset_n)
                 $fell(busy_table_inst.busy_bitmap[i]) |->
-                    $past(prf_inst.wb_en) && $past(prf_inst.wb_pdst) == i[5:0]
-            );
+                    ($past(prf_inst.wb_en) && $past(prf_inst.wb_pdst) == i[5:0]) || 
+                    ($past(busy_table_inst.flush_valid) && 
+                        $past(busy_table_inst.flush_bitmap[$past(busy_table_inst.busy_table[i].rob_idx)]))
+            ) else $error("busytable %0d fell former wb_pdst:%d, flush_bitmap:%b, rob_idx:%d", i, $past(prf_inst.wb_pdst),
+                $past(busy_table_inst.flush_bitmap), $past(busy_table_inst.busy_table[i].rob_idx));
         end
     endgenerate
     /* verilator lint_on SYNCASYNCNET */
@@ -120,8 +133,8 @@ module top (
         .clk(clk),
         .reset_n(reset_n),
         .pc_en(rename_rdy),
-        .flush(1'b0),
-        .flush_pc(64'd0),
+        .flush(flush_valid),
+        .flush_pc(branch_pc),
         .pc_out(pc_val),
         .pc_valid(pc_valid)
     );
@@ -130,6 +143,7 @@ module top (
         .clk(clk),
         .enable(rename_rdy),
         .reset_n(reset_n),
+        .flush(flush_valid),
 
         .if_pc(pc_val),
         .if_inst_valid(pc_valid),
@@ -156,29 +170,38 @@ module top (
         .decode_inst(id_inst),
         .decode_uop(decode_uop),
         .rob_ready(rob_alloc_rdy && rs_ready),
+        .rob_idx(rob_alloc_idx), // save rob metadata
         // Renamed output
         .rename_out(renamed_uops),
         .rename_ready(rename_rdy),
+        // flush
+        .flush_valid(flush_valid),
+        .flush_bitmap(flush_bitmap),
+        .flush_pdst(wb_arbiter_uop.new_pdst),
+        .flush_rd(wb_arbiter_uop.uop.rd),
         // Commit feedback
         .free_en(commit_wen),
-        .free_pdst(rob_retire_entry.old_pdst)
+        .free_pdst(rob_retire_entry.old_pdst),
+        .commit_pdst(rob_retire_entry.new_pdst),
+        .rob_commit_entry(rob_retire_entry)
     );
 
     busy_table busy_table_inst(
         .clk(clk),
         .reset_n(reset_n),
-
         .rename_valid(rename_rdy),
         .rename_uop(renamed_uops),
-
         .complete_valid(wb_arbiter_valid),
         .complete_uop(wb_arbiter_uop),
-
+        .commit_valid(commit_wen),
+        .commit_pdst(rob_retire_entry.new_pdst),
         .prs1(renamed_uops.prs1),
         .prs1_ready(rs_prs1_ready),
-
         .prs2(renamed_uops.prs2),
-        .prs2_ready(rs_prs2_ready)
+        .prs2_ready(rs_prs2_ready),
+        .flush_valid(flush_valid),
+        .flush_bitmap(flush_bitmap),
+        .rob_idx(rob_alloc_idx)
     );
 
     reservation_station rs_inst(
@@ -196,8 +219,12 @@ module top (
         .multiplier_ready(multiplier_ready),
         .divider_ready(divider_ready),
         .mutiplier_committing(multiplier_res_valid),
+        .branch_ready(branch_ready),
         .wakeup_valid(wb_arbiter_valid && wb_arbiter_uop.has_pdst),
         .wakeup_pdst(wb_arbiter_uop.new_pdst),
+        // flush
+        .flush_valid(flush_valid),
+        .flush_bitmap(flush_bitmap),
         // rs readiness
         .rs_ready(rs_ready),
         .issue_valid(rs_issue_valid),
@@ -212,7 +239,10 @@ module top (
         .prs1(prs1_data),
         .prs2(prs2_data),
         .rs_entry(rs_issue_uops),
-        .commit_ready(multiplier_commit_ready),
+        .write_ready(multiplier_write_ready),
+
+        .flush_valid(flush_valid),
+        .flush_bitmap(flush_bitmap),
 
         .ready(multiplier_ready),
         .result_valid(multiplier_res_valid),
@@ -224,6 +254,8 @@ module top (
         .clk(clk),
         .reset_n(reset_n),
         .input_valid(rs_issue_valid && rs_issue_uops.uop.inst_type == DIV),
+        .flush_valid(flush_valid),
+        .flush_bitmap(flush_bitmap),
         .divident(divider_prs1),
         .divisor(divider_prs2),
         .uop(rs_issue_uops),
@@ -249,6 +281,19 @@ module top (
         .result_valid(integer_alu_valid)
     );
 
+    branch_unit bu_inst (
+        .data_valid(rs_issue_valid && rs_issue_uops.uop.inst_type == BRANCH),
+        .uop(rs_issue_uops),
+        .rs1(prs1_data),
+        .rs2(prs2_data),
+
+        .valid(branch_valid),
+        .ready(branch_ready),
+        .branch_taken(branch_taken),
+        .next_pc(branch_pc),
+        .branch_data(branch_data)
+    );
+
     writeback_arbiter waribter_inst (
         .alu_valid(integer_alu_valid),
         .alu_uop(rs_issue_uops),
@@ -263,6 +308,12 @@ module top (
         .divider_quotient(divider_quotient),
         .divider_remainder(divider_remainder),
 
+        .branch_valid(branch_valid),
+        .branch_uop(rs_issue_uops),
+        .branch_res(branch_data),
+        .next_pc(branch_pc),
+
+        .multiplier_write_ready(multiplier_write_ready),
         .divider_wb_valid(divider_write_ready),
         .alu_wb_valid(alu_wb_ready),
 
@@ -299,6 +350,11 @@ module top (
         .complete_valid(wb_arbiter_valid),
         .complete_idx(wb_arbiter_uop.rob_idx),
         .complete_data(wb_arbiter_res),
+        .complete_next_pc(wb_arbiter_uop.next_pc),
+        // flush
+        .flush_valid(flush_valid),
+        .flush_rob_idx(wb_arbiter_uop.rob_idx),
+        .flush_bitmap(flush_bitmap),
         // Retirement
         .retire_valid(rob_retire_valid),
         .retire_entry(rob_retire_entry)
@@ -309,8 +365,14 @@ module top (
         always_ff @(posedge clk or negedge reset_n) begin
             if (!reset_n)
                 cycle <= 0;
-            else
+            else begin
                 cycle <= cycle + 1;
+                `ifdef DEBUG_TOP
+                    if (flush_valid) begin
+                        $display("[cycle:%0d][top] flush_valid: %0d, flush: rob_idx:%0d", cycle, flush_valid, wb_arbiter_uop.rob_idx); 
+                    end
+                `endif
+            end
         end
     `endif
 

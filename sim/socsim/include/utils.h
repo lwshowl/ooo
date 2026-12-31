@@ -22,7 +22,7 @@
 #define ASNI_BG_WHITE "\33[1;47m"
 #define ASNI_NONE "\33[0m"
 
-#define END_TRAP_ADDR 0x80001010
+#define END_TRAP_ADDR 0x80001234
 #define FAULT_TRAP_ADDR 0x80001014
 #define RESET "\033[0m"
 #define RED "\033[31m"

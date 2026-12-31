@@ -1,5 +1,6 @@
     import march_wrap::uOps;
     import march_wrap::MUL;
+    import march_wrap::INT;
     import march_wrap::inst_type_t;
     import march_wrap::renamed_uop_t;
     import riscv64::rv64_instr;
@@ -27,9 +28,9 @@
         assign uop = rs_uop.uop;
         assign alu_ready = 1;
 
-        `ifdef DEBUG
+        `ifdef DEBUG_ALU
             always_ff @(posedge clk) begin
-                if (issue_valid && result_valid && rs_uop.inst_raw != 0) begin
+                if (issue_valid && result_valid && rs_uop.inst_raw != 0 && rs_uop.uop.inst_type == INT) begin
                     $display("[cycle:%0d][alu] finish at pc:%x, rs1:%0x, rs2:%0x, imm:%0d, result:%0x",
                         $root.top.cycle, rs_uop.pc, rs1, rs2, uop.imm, result);
                 end
@@ -41,7 +42,7 @@
             res_tmp = 64'd0;
             res_tmp_32 = 32'd0;
             res_tmp_128 = 128'd0;
-            result_valid = inst_type != MUL && inst_type != DIV && rs_uop.valid && issue_valid;
+            result_valid = inst_type == INT && rs_uop.valid && issue_valid;
 
             if (rv64_inst.lb || rv64_inst.lh || rv64_inst.lw ||
                 rv64_inst.lbu || rv64_inst.lhu || rv64_inst.lwu ||  rv64_inst.ld) begin
@@ -130,22 +131,6 @@
             // -----------------------
             // BRANCHES / JUMPS (return PC offset or flag)
             // -----------------------
-            else if (rv64_inst.beq) begin
-                result = (rs1 == rs2) ? 64'd1 : 64'd0;
-            end else if (rv64_inst.bne) begin
-                result = (rs1 != rs2) ? 64'd1 : 64'd0;
-            end else if (rv64_inst.blt) begin
-                result = ($signed(rs1) < $signed(rs2)) ? 64'd1 : 64'd0;
-            end else if (rv64_inst.bge) begin
-                result = ($signed(rs1) >= $signed(rs2)) ? 64'd1 : 64'd0;
-            end else if (rv64_inst.bltu) begin
-                result = ($unsigned(rs1) < $unsigned(rs2)) ? 64'd1 : 64'd0;
-            end else if (rv64_inst.bgeu) begin
-                result = ($unsigned(rs1) >= $unsigned(rs2)) ? 64'd1 : 64'd0;
-            end else if (rv64_inst.jalr) begin
-                result = rs1 + uop.imm; // return target PC for jumps
-            end else if (rv64_inst.jal) begin
-                result = pc + uop.imm;
-            end
+
         end
     endmodule

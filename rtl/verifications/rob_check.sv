@@ -37,7 +37,7 @@ module rob_check (
     assert property (
         @(posedge clk) disable iff (!reset_n)
             $countones(valid_bitmap) == int'(count)
-    );
+    ) else $error("valid_bitmap: %b, count:%d head:%d tail:%d", valid_bitmap, count, head, tail);
 
     assert property (
         @(posedge clk) disable iff (!reset_n)

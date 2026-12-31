@@ -28,7 +28,7 @@ module rename_check(
             @(posedge clk) disable iff (!reset_n)
                 $fell(free_list_inst.free_bitmap[i]) |-> 
                 $rose($root.top.busy_table_inst.busy_bitmap[i])
-        );
+        ) else $error("Assertion failed at index i = %0d", i);
         end
     endgenerate
 
@@ -46,9 +46,9 @@ module rename_check(
 
     assert property (
         @(posedge clk) disable iff (!reset_n)
-            free_list_inst.free_en |->
+            free_list_inst.free_en && free_pdst != 0 |->
                 free_list_inst.free_bitmap[free_pdst] == 0
-    );
+    ) else $error("free_pdst:%d", free_pdst);
 
     assert property (
         @(posedge clk) disable iff (!reset_n)
@@ -60,8 +60,8 @@ module rename_check(
         for (genvar i = 0; i < 32; i++) begin: gen_assert_free_valid
             assert property (
                 @(posedge clk) disable iff (!reset_n)
-                    free_en |-> rat_inst.rat_table[i] != free_pdst
-            );
+                    free_en |-> rat_inst.rat_table[i].pdst != free_pdst
+            ) else $error("arch %0d is freed, phr is %0d", i, free_pdst);
         end
     endgenerate
 

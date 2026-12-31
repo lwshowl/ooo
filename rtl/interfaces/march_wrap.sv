@@ -29,6 +29,7 @@ package march_wrap;
         logic        valid;
 
         logic [63:0] pc;
+        logic [63:0] next_pc;
         logic [31:0] inst_raw;
 
         rv64_instr   inst;
@@ -56,6 +57,7 @@ package march_wrap;
         logic        completed;
 
         logic [63:0] pc;
+        logic [63:0] next_pc;
         logic [31:0] inst_raw;
 
         logic [4:0]  rd;
@@ -66,5 +68,23 @@ package march_wrap;
 
         logic [63:0] rob_data;
     } rob_entry_t;
+
+    typedef struct packed {
+        logic committed;
+        logic [5:0] pdst;
+        logic [3:0] rob_idx;
+    } rat_entry_t;
+
+    typedef struct packed {
+        logic committed;
+        logic free;
+        logic [3:0] rob_idx;
+    } freelist_entry_t;
+
+    typedef struct packed {
+        logic committed;
+        logic busy;
+        logic [3:0] rob_idx;  
+    } busytable_entry_t;
     
 endpackage

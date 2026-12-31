@@ -11,11 +11,9 @@ CFLAGS := -fPIC -g -O3
 LDFLAGS := -g -on-pie ../sim/socsim/build/socsim.a
 LDFLAGS += $(shell llvm-config-14 --libs all)
 
-DEBUG ?= 0
-
-ifeq ($(DEBUG),1)
-    VERILATOR_FLAGS += -DDEBUG
-endif
+DEBUGS ?=
+VERILATOR_FLAGS += $(foreach d,$(DEBUGS),\
+                     -D$(if $(filter DEBUG,$(d)),DEBUG,DEBUG_$(d)))
 
 lint:
 	@verilator -Wall -Wpedantic --lint-only $(SRCS) --top-module top

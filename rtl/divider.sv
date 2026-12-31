@@ -12,6 +12,8 @@ module divider #(
     input renamed_uop_t uop,
 
     input logic write_ready,
+    input logic flush_valid,
+    input logic [15:0] flush_bitmap,
 
     output logic [WIDTH - 1:0] quotient,
     output logic [WIDTH - 1:0] remainder,
@@ -86,23 +88,32 @@ module divider #(
             result_written_back <= 1;
         end else begin
             if (dividing) begin
-                shifted_divisor <= shifted_divisor >> 1;
-                quotient_inner[shift_amt_st[IDX_W - 1: 0]] <= exe_finished ? quotient_inner[shift_amt_st[IDX_W - 1: 0]] : curr_quotient;
-                remainder_inner <= (curr_quotient && !exe_finished) ? remainder_inner - shifted_divisor[WIDTH - 1:0] : remainder_inner;
-                shift_amt_st <= shift_amt_st >= 0 ? shift_amt_st - 1 : shift_amt_st;
-                
-                dividing <= !exe_finished || !result_written_back;  // divide when execution not finished, or result is pending to wb
-                valid <= result_written_back ? exe_finished : valid; // if prvious result is written, valid is current, otherwise do not change valid
-                
-                if (result_written_back && exe_finished) begin // only pass to outer result when result buffer is relased
-                    quotient <= initial_divisor == 0 ? {WIDTH{1'd1}} : // division by 0 is a overflow
-                             (divident_negative_st ^ divisor_negative_st) && initial_divisor != 0 ? (~quotient_inner + 1) : quotient_inner;;
-                    remainder <=  divident_negative_st ? (~remainder_inner + 1) : remainder_inner;
-                    result_written_back <= 0;
-                    uop_res <= exe_uop;
-                    `ifdef DEBUG
-                        $display("[cycle:%0d][divider] finish at pc:%x", $root.top.cycle, exe_uop.pc);
-                    `endif
+                if (flush_valid && flush_bitmap[exe_uop.rob_idx]) begin
+                    `ifdef DEBUG_DIVIDER
+                            $display("[cycle:%0d][divider] flush at pc:%0x bitmap:%b, current:rob_idx:%0d", 
+                                                    $root.top.cycle, exe_uop.pc, flush_bitmap, exe_uop.rob_idx);
+                     `endif
+                    exe_uop.valid <= 0;
+                    dividing <= 0;
+                end else begin
+                    shifted_divisor <= shifted_divisor >> 1;
+                    quotient_inner[shift_amt_st[IDX_W - 1: 0]] <= exe_finished ? quotient_inner[shift_amt_st[IDX_W - 1: 0]] : curr_quotient;
+                    remainder_inner <= (curr_quotient && !exe_finished) ? remainder_inner - shifted_divisor[WIDTH - 1:0] : remainder_inner;
+                    shift_amt_st <= shift_amt_st >= 0 ? shift_amt_st - 1 : shift_amt_st;
+                    
+                    dividing <= !exe_finished || !result_written_back;  // divide when execution not finished, or result is pending to wb
+                    valid <= result_written_back ? exe_finished : valid; // if prvious result is written, valid is current, otherwise do not change valid
+                    
+                    if (result_written_back && exe_finished) begin // only pass to outer result when result buffer is relased
+                        quotient <= initial_divisor == 0 ? {WIDTH{1'd1}} : // division by 0 is a overflow
+                                (divident_negative_st ^ divisor_negative_st) && initial_divisor != 0 ? (~quotient_inner + 1) : quotient_inner;;
+                        remainder <=  divident_negative_st ? (~remainder_inner + 1) : remainder_inner;
+                        result_written_back <= 0;
+                        uop_res <= exe_uop;
+                        `ifdef DEBUG_DIVIDER
+                            $display("[cycle:%0d][divider] finish at pc:%x", $root.top.cycle, exe_uop.pc);
+                        `endif
+                    end
                 end
             end else if (input_valid && ready) begin
                 quotient_inner <= 0;
@@ -115,7 +126,7 @@ module divider #(
 
                 shift_amt_st <=  {1'd0, shift_amt};
                 dividing <= 1;
-                `ifdef DEBUG
+                `ifdef DEBUG_DIVIDER
                     $display("[cycle:%0d][divider] alloc at pc:%x, divident: %0x, divisor:%0x, shifts: %0d", $root.top.cycle, uop.pc, divident, divisor, shift_amt);
                 `endif
             end 

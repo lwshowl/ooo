@@ -13,15 +13,25 @@ module rename (
     input rv64_instr   decode_inst,
     input uOps         decode_uop,
     input              rob_ready,
+    input       [3:0]  rob_idx,
 
     // Renamed output
     /* verilator lint_off UNDRIVEN */
     output renamed_uop_t rename_out,
+    /* verilator lint_on UNDRIVEN */
     output logic         rename_ready,
+
+    // flush
+    input logic flush_valid,
+    input logic [4:0] flush_rd,
+    input logic [5:0] flush_pdst,
+    input logic [15:0] flush_bitmap, // flush bitmap
 
     // Commit feedback
     input logic       free_en,
-    input logic [5:0] free_pdst
+    input logic [5:0] free_pdst,
+    input logic [5:0] commit_pdst,
+    input rob_entry_t rob_commit_entry
 );
 
     logic [5:0] new_pdst;
@@ -47,7 +57,7 @@ module rename (
     assign rename_out.has_pdst = rename_en && decode_uop.rd != 0;
 
     assign need_pdst = decode_uop.wreg && decode_uop.rd != 0;
-    assign rename_ready = rob_ready && (!need_pdst || alloc_valid);
+    assign rename_ready = rob_ready && (!need_pdst || alloc_valid) && !flush_valid;
     assign rename_fire = decode_valid && rename_ready;
     assign rename_en = rename_fire && need_pdst;
 
@@ -59,9 +69,16 @@ module rename (
         .rd(decode_uop.rd),
         .rename_en(rename_en),
         .new_pdst(new_pdst),
+        .rob_idx(rob_idx),
         .prs1(prs1),
         .prs2(prs2),
-        .old_pdst(old_pdst)
+        .old_pdst(old_pdst),
+        .commit_valid(free_en),
+        .rob_commit_entry(rob_commit_entry),
+        .flush_valid(flush_valid),
+        .flush_bitmap(flush_bitmap),
+        .flush_pdst(flush_pdst),
+        .flush_rd(flush_rd)
     );
 
     free_list free_list_inst (
@@ -70,8 +87,11 @@ module rename (
         .alloc_en(rename_en),
         .alloc_valid(alloc_valid),
         .alloc_pdst(new_pdst),
+        .rob_idx(rob_idx),
         .free_en(free_en),
-        .free_pdst(free_pdst)
+        .free_pdst(free_pdst),
+        .commit_pdst(commit_pdst),
+        .flush_valid(flush_valid),
+        .flush_bitmap(flush_bitmap)
     );
-
 endmodule

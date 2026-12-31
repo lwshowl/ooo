@@ -115,12 +115,100 @@ div_word:
     divuw x19, x1, x2        # = -1
     remuw x20, x1, x2        # = -13
 
-    # Stop the monitor at this first nop. The exit loops require JAL.
+    # Original division checkpoint. Continue through the NOPs for jump tests.
 div_done:
     nop
     nop
     nop
     nop
+
+    # Tests 8-13 are position independent. No branches, data memory or stack.
+    # At jump_done, x30 must be 63 and x31 must be zero. Stop the monitor
+    # on the first retirement at jump_done, which is a deliberate self-loop.
+    # Every instruction marked SKIP must be absent from the retirement log.
+    .option norelax
+    .global jump_tests
+    .global jump_done
+jump_tests:
+    addi x30, x0, 0          # progress
+    addi x31, x0, 0          # sticky error bits
+
+    # Test 8. Forward JAL with discarded link. No delay slot.
+    jal  x0, .Lforward
+    ori  x31, x31, 1         # SKIP
+    addi x30, x0, -1         # SKIP
+.Lforward:
+    addi x30, x30, 1         # = 1
+
+    # Test 9. Two backward calls to one function. The same return PC
+    # must select two different targets using the current version of ra.
+    jal  x0, .Lcalls
+.Lcallee:
+    addi x30, x30, 1         # first 2, then 3
+    jalr x0, 0(x1)           # ret
+    ori  x31, x31, 2         # SKIP
+.Lcalls:
+    jal  x1, .Lcallee
+    jal  x1, .Lcallee
+
+    # Test 10. JAL to PC+4 still writes a link, here to a non-ABI link register.
+    jal  x10, .Lnext
+.Lnext:
+    auipc x11, 0
+    xor  x12, x10, x11       # = 0
+    or   x31, x31, x12       # = 0
+    addi x30, x30, 4         # = 7
+
+    # Test 11. JALR uses the old x5 to compute the target. The sum P+17
+    # must become P+16. The newly allocated x5 must contain the link P+8.
+    auipc x5, 0              # P
+    jalr x5, 17(x5)
+    ori  x31, x31, 4         # SKIP
+    addi x5, x0, -1          # SKIP
+.Lalias:                     # P+16
+    auipc x6, 0
+    addi x6, x6, -8
+    xor  x6, x6, x5          # = 0
+    or   x31, x31, x6        # = 0
+    addi x30, x30, 8         # = 15
+
+    # Test 12. An odd base plus a negative odd offset gives an aligned target.
+    # Clearing bit zero before the addition would send this jump elsewhere.
+    auipc x7, 0              # P
+    addi x7, x7, 29
+    jalr x8, -9(x7)          # target P+20, link P+12
+    ori  x31, x31, 8         # SKIP
+    addi x7, x0, 0           # SKIP
+.Lnegative:                  # P+20
+    addi x9, x7, -17
+    xor  x9, x9, x8          # = 0
+    or   x31, x31, x9        # = 0
+    addi x30, x30, 16        # = 31
+
+    # Test 13. The indirect jump depends on the divider. Younger writes
+    # on the fall-through path must never replace x24 or the link in x23.
+    addi x24, x0, 7
+    addi x21, x0, 1
+    auipc x20, 0             # P
+    addi x20, x20, 32
+    divu x22, x20, x21
+    jalr x23, 0(x22)         # target P+32, link P+16
+    addi x24, x0, 99         # SKIP
+    mul  x24, x24, x24       # SKIP
+    ori  x31, x31, 16        # SKIP
+    addi x23, x0, 0          # SKIP
+.Lrecovered:                 # P+32
+    addi x25, x24, -7        # = 0
+    or   x31, x31, x25       # = 0
+    addi x26, x20, -16
+    xor  x26, x26, x23       # = 0
+    or   x31, x31, x26       # = 0
+    addi x30, x30, 32        # = 63
+    xori x27, x30, 63        # = 0
+    or   x31, x31, x27       # = 0
+jump_done:
+.Lstop:
+    jal  x0, _exit
 
 .section .text.exit, "ax"
 _exit:

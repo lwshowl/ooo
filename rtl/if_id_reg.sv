@@ -5,6 +5,7 @@ module if_id_reg (
     input logic [63:0] if_pc,
     input logic [31:0] if_inst,
     input logic if_inst_valid,
+    input logic flush,
 
     output logic [63:0] if_id_pc,
     output logic [31:0] if_id_inst,
@@ -12,7 +13,7 @@ module if_id_reg (
 );
 
     always_ff @(posedge clk, negedge reset_n) begin
-        if (!reset_n) begin
+        if (!reset_n || flush) begin
             if_id_pc   <= 0;
             if_id_inst <= 0;
             if_id_inst_valid <= 0;

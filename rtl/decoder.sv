@@ -114,11 +114,6 @@ module decoder (
         uop.rs1 = rs1;
         uop.rs2 = rs2;
         uop.rd = rd;
-        uop.inst_type = INT;
-        uop.inst_type = (rv64_inst.mul || rv64_inst.mulh || rv64_inst.mulhsu || rv64_inst.mulhu || rv64_inst.mulw) ? MUL : 
-            (rv64_inst.div || rv64_inst.divu || rv64_inst.rem || rv64_inst.remu || rv64_inst.divw || rv64_inst.divuw ||
-                                                                                rv64_inst.remw || rv64_inst.remuw) ? DIV : 
-            uop.inst_type;
 
         // for i types
         if (opcode == 7'b0000011 || opcode == 7'b0010011 || opcode == 7'b0011011 || opcode == 7'b1100111) begin
@@ -132,6 +127,7 @@ module decoder (
         // for b types
         else if (opcode == 7'b1100011) begin
             imm = {{51{inst[31]}}, inst[31], inst[7], inst[30:25], inst[11:8], 1'b0};
+            uop.rd = 0;
         end
         // for u types
         else if (opcode == 7'b0110111 || opcode == 7'b0010111) begin
@@ -154,5 +150,11 @@ module decoder (
         uop.jump = rv64_inst.beq || rv64_inst.bne || rv64_inst.blt || rv64_inst.bge || rv64_inst.bltu || rv64_inst.bgeu || rv64_inst.jalr || rv64_inst.jal;
         uop.rmem_len = rv64_inst.lb || rv64_inst.lbu ? 5'd1 : rv64_inst.lh || rv64_inst.lhu ? 5'd2 : rv64_inst.lw || rv64_inst.lwu ? 5'd4 : rv64_inst.ld ? 5'd8 : 0;
         uop.wmem_len = rv64_inst.sb ? 5'd1 : rv64_inst.sh ? 5'd2 : rv64_inst.sw ? 5'd4 : rv64_inst.sd ? 5'd8 : 0;
+
+        uop.inst_type = INT;
+        uop.inst_type = (rv64_inst.mul || rv64_inst.mulh || rv64_inst.mulhsu || rv64_inst.mulhu || rv64_inst.mulw) ? MUL : 
+                        (rv64_inst.div || rv64_inst.divu || rv64_inst.rem || rv64_inst.remu || 
+                        rv64_inst.divw || rv64_inst.divuw || rv64_inst.remw || rv64_inst.remuw) ? DIV : 
+                        uop.jump ? BRANCH : uop.inst_type;
     end
 endmodule

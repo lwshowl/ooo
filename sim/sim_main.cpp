@@ -84,7 +84,8 @@ CommitEvent core_run_once() {
     
     uint64_t pc = top->rootp->top__DOT__commit_pc;
     // uint64_t next_pc = top->rootp->top__DOT__wb_next_pc;
-    uint64_t next_pc = pc + 4;
+    uint64_t next_pc = top->rootp->top__DOT__commit_next_pc;
+    
     uint32_t instr = top->rootp->top__DOT__commit_inst_raw;
     auto it = imap.find((uint32_t)top->rootp->top__DOT__commit_pc);
     if (it == imap.end()) {
